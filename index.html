@@ -172,6 +172,28 @@
   line-height: 1.2;
 }
 
+.header-weather {
+  position: absolute;
+  top: 6px;
+  left: 210px;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: white;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.25;
+  z-index: 5;
+}
+
+.header-weather h2 {
+  margin: 0 0 2px 0;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1.2;
+}
+    
 .header-golf-notice p {
   margin: 0;
   padding: 0;
@@ -694,6 +716,15 @@ header {
 >
   <h2>Next Golf Day</h2>
   <div id="next-golf-day-notice-content"></div>
+</div>
+
+<div
+  id="tee-time-weather"
+  class="header-weather"
+  style="display: none;"
+>
+  <h2>Tee Time Forecast</h2>
+  <div id="tee-time-weather-content"></div>
 </div>
   
   <div id="latest-version" class="latest-version"></div>
