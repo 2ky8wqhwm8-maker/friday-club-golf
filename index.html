@@ -3635,10 +3635,10 @@ function renderLeagueHistory(history) {
 
   const players = history[0].standings;
 
-  const rowHeight = 32;
-  const columnWidth = 90;
-  const topHeight = 45;
-  const nameWidth = 150;
+   const rowHeight = 30;
+  const columnWidth = 34;
+  const topHeight = 145;
+  const nameWidth = 190;
 
   const chartHeight =
     topHeight + players.length * rowHeight + 20;
@@ -3684,18 +3684,23 @@ function renderLeagueHistory(history) {
 
     const x = index * columnWidth + columnWidth / 2;
 
-    const date = new Date(day.date + "T12:00:00")
+        const date = new Date(day.date + "T12:00:00")
       .toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short"
-      });
+        day: "2-digit",
+        month: "2-digit"
+      }).replace("/", ".");
+
+    const heading = date + " " +
+      day.course.replace(/golf club/gi, "").trim();
 
     svg += `
-      <text x="${x}" y="25"
-            text-anchor="middle"
-            font-size="12"
-            font-weight="bold">
-        ${date}
+            <text
+        transform="translate(${x + 5}, ${topHeight - 12}) rotate(-90)"
+        font-family="Arial, sans-serif"
+        font-size="13"
+        font-weight="400"
+        text-anchor="start">
+        ${escapeText(heading)}
       </text>
 
       <line x1="${x}" y1="${topHeight}"
@@ -3720,10 +3725,11 @@ function renderLeagueHistory(history) {
       <circle cx="9" cy="${y}" r="4"
               fill="${colour}"/>
 
-      <text x="19" y="${y + 4}"
-            font-size="12"
+            <text x="19" y="${y + 5}"
+            font-family="Arial, sans-serif"
+            font-size="16"
             fill="${colour}"
-            font-weight="600">
+            font-weight="400">
         ${player.position}. ${escapeText(player.name)}
       </text>
     `;
@@ -3858,7 +3864,7 @@ async function loadLeagueHistory(seasonId = "") {
     }
 
     message.textContent =
-      data.season + " Season | " +
+      data.season + " | " +
       history.length + " Golf Days | " +
       data.minimum_rounds + " qualifying rounds";
 
