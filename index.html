@@ -3563,13 +3563,13 @@ ${notice.message
   : ""}
 `;
 
-    noticeBox.style.display = "block";
+        noticeBox.style.display = "block";
+
+    loadTeeTimeWeather(notice);
 
   } catch (error) {
 
     noticeBox.style.display = "none";
-
-    loadTeeTimeWeather(notice);
 
   }
 }
