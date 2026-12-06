@@ -175,13 +175,14 @@
 .header-weather {
   position: absolute;
   top: 6px;
-  left: 210px;
+  right: 10px;
+left: auto;
   width: auto;
   margin: 0;
   padding: 0;
   background: transparent;
   color: white;
-  text-align: left;
+  text-align: right;
   font-size: 12px;
   line-height: 1.25;
   z-index: 5;
@@ -214,10 +215,12 @@
     .latest-version {
   position: absolute;
   top: 6px;
-  right: 10px;
-font-size: 12px;
-font-weight: 600;
-color: white;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 600;
+  color: white;
   white-space: nowrap;
 }
 
