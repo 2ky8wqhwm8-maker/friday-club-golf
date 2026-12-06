@@ -3628,10 +3628,56 @@ ${notice.message
   }
 }
 
-function renderLeagueHistory(history) {
+function highlightLeaguePlayer(playerId) {
 
   const chart =
     document.getElementById("league-history-chart");
+
+  const currentPlayer =
+    chart.dataset.selectedPlayer || "";
+
+  const selectedPlayer =
+    currentPlayer === String(playerId)
+      ? ""
+      : String(playerId);
+
+  chart.dataset.selectedPlayer = selectedPlayer;
+
+  chart.querySelectorAll(
+    ".league-history-line, .league-history-point"
+  ).forEach(element => {
+
+    element.style.display =
+      !selectedPlayer ||
+      element.dataset.playerId === selectedPlayer
+        ? ""
+        : "none";
+
+  });
+
+  chart.querySelectorAll(
+    ".league-history-player"
+  ).forEach(element => {
+
+    const selected =
+      element.dataset.playerId === selectedPlayer;
+
+    element.style.fontWeight =
+      selected ? "bold" : "normal";
+
+    element.style.opacity =
+      !selectedPlayer || selected ? "1" : "0.5";
+
+  });
+
+}
+  
+function renderLeagueHistory(history) {
+
+    const chart =
+    document.getElementById("league-history-chart");
+
+  chart.dataset.selectedPlayer = "";
 
   const players = history[0].standings;
 
@@ -3725,11 +3771,15 @@ function renderLeagueHistory(history) {
       <circle cx="9" cy="${y}" r="4"
               fill="${colour}"/>
 
-            <text x="19" y="${y + 5}"
+                  <text x="19" y="${y + 5}"
             font-family="Arial, sans-serif"
             font-size="16"
             fill="${colour}"
-            font-weight="400">
+            font-weight="400"
+            class="league-history-player"
+            data-player-id="${Number(player.id)}"
+            onclick="highlightLeaguePlayer(${Number(player.id)})"
+            style="cursor:pointer;">
         ${player.position}. ${escapeText(player.name)}
       </text>
     `;
@@ -3769,6 +3819,8 @@ function renderLeagueHistory(history) {
 
     svg += `
       <polyline
+              class="league-history-line"
+        data-player-id="${Number(player.id)}"
         points="${points.map(p => `${p.x},${p.y}`).join(" ")}"
         fill="none"
         stroke="${colour}"
@@ -3781,7 +3833,9 @@ function renderLeagueHistory(history) {
     points.forEach(point => {
 
       svg += `
-        <circle cx="${point.x}"
+        <circle class="league-history-point"
+        data-player-id="${Number(player.id)}"
+        cx="${point.x}"
                 cy="${point.y}"
                 r="4"
                 fill="${point.eligible ? colour : "white"}"
