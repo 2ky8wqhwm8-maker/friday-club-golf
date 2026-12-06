@@ -708,7 +708,42 @@ header {
   border-radius: 4px;
   white-space: nowrap;
 }
-    
+    /* LEAGUE POSITION HISTORY */
+
+#main-league-history {
+  padding: 10px;
+}
+
+#league-history-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+#league-history-chart {
+  overflow-x: auto;
+  width: 100%;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: white;
+  -webkit-overflow-scrolling: touch;
+}
+
+#league-history-message {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 10px;
+}
+
+.league-history-player {
+  cursor: pointer;
+}
+
+.league-history-player:hover {
+  font-weight: bold;
+}
   </style>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
@@ -3591,6 +3626,334 @@ ${notice.message
     noticeBox.style.display = "none";
 
   }
+}
+
+function renderLeagueHistory(history) {
+
+  const chart =
+    document.getElementById("league-history-chart");
+
+  const players = history[0].standings;
+
+  const rowHeight = 32;
+  const columnWidth = 90;
+  const topHeight = 45;
+  const nameWidth = 150;
+
+  const chartHeight =
+    topHeight + players.length * rowHeight + 20;
+
+  const chartWidth =
+    history.length * columnWidth;
+
+  const colours = [
+    "#1565c0", "#d32f2f", "#2e7d32",
+    "#ef6c00", "#7b1fa2", "#00838f",
+    "#c2185b", "#795548", "#455a64",
+    "#827717", "#283593", "#e65100",
+    "#00695c", "#ad1457", "#558b2f",
+    "#6a1b9a", "#0277bd", "#bf360c",
+    "#37474f", "#9e9d24"
+  ];
+
+  const escapeText = value =>
+    String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  let labels = `
+    <svg width="${nameWidth}"
+         height="${chartHeight}"
+         style="display:block;background:white;">
+      <text x="8" y="25"
+            font-size="12"
+            font-weight="bold">
+        Player
+      </text>
+  `;
+
+  let svg = `
+    <svg width="${chartWidth}"
+         height="${chartHeight}"
+         style="display:block;background:white;">
+  `;
+
+  history.forEach((day, index) => {
+
+    const x = index * columnWidth + columnWidth / 2;
+
+    const date = new Date(day.date + "T12:00:00")
+      .toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short"
+      });
+
+    svg += `
+      <text x="${x}" y="25"
+            text-anchor="middle"
+            font-size="12"
+            font-weight="bold">
+        ${date}
+      </text>
+
+      <line x1="${x}" y1="${topHeight}"
+            x2="${x}" y2="${chartHeight - 10}"
+            stroke="#e5e5e5"/>
+    `;
+
+  });
+
+  players.forEach((player, index) => {
+
+    const y = topHeight + index * rowHeight;
+
+    const colour = colours[index % colours.length];
+
+    labels += `
+      <rect x="0" y="${y - 15}"
+            width="${nameWidth}"
+            height="${rowHeight}"
+            fill="${index % 2 ? "#f5f5f5" : "#ffffff"}"/>
+
+      <circle cx="9" cy="${y}" r="4"
+              fill="${colour}"/>
+
+      <text x="19" y="${y + 4}"
+            font-size="12"
+            fill="${colour}"
+            font-weight="600">
+        ${player.position}. ${escapeText(player.name)}
+      </text>
+    `;
+
+    svg += `
+      <line x1="0" y1="${y}"
+            x2="${chartWidth}" y2="${y}"
+            stroke="#e5e5e5"/>
+    `;
+
+  });
+
+  players.forEach((player, index) => {
+
+    const colour = colours[index % colours.length];
+
+    const points = [];
+
+    history.forEach((day, dayIndex) => {
+
+      const standing = day.standings.find(
+        item => Number(item.id) === Number(player.id)
+      );
+
+      if (!standing) return;
+
+      points.push({
+        x: dayIndex * columnWidth + columnWidth / 2,
+        y: topHeight +
+           (standing.position - 1) * rowHeight,
+        position: standing.position,
+        date: day.date,
+        eligible: standing.eligible
+      });
+
+    });
+
+    svg += `
+      <polyline
+        points="${points.map(p => `${p.x},${p.y}`).join(" ")}"
+        fill="none"
+        stroke="${colour}"
+        stroke-width="2.5"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      />
+    `;
+
+    points.forEach(point => {
+
+      svg += `
+        <circle cx="${point.x}"
+                cy="${point.y}"
+                r="4"
+                fill="${point.eligible ? colour : "white"}"
+                stroke="${colour}"
+                stroke-width="2">
+          <title>
+            ${escapeText(player.name)}
+            ${escapeText(formatUKDate(point.date))}
+            Position: ${point.position}
+            ${point.eligible ? "" : "(Provisional)"}
+          </title>
+        </circle>
+      `;
+
+    });
+
+  });
+
+  labels += "</svg>";
+  svg += "</svg>";
+
+  chart.innerHTML = `
+    <div style="display:flex;width:100%;">
+
+      <div style="
+        flex:0 0 ${nameWidth}px;
+        border-right:2px solid #ddd;
+        background:white;
+      ">
+        ${labels}
+      </div>
+
+      <div style="
+        flex:1;
+        min-width:0;
+        overflow-x:auto;
+        -webkit-overflow-scrolling:touch;
+      ">
+        ${svg}
+      </div>
+
+    </div>
+  `;
+
+}
+  
+async function loadLeagueHistory(seasonId = "") {
+
+  const message =
+    document.getElementById("league-history-message");
+
+  const chart =
+    document.getElementById("league-history-chart");
+
+  message.textContent = "Loading league history...";
+  chart.innerHTML = "";
+
+  try {
+
+    const url = seasonId
+      ? "/api/full-league?season=" + encodeURIComponent(seasonId)
+      : "/api/full-league";
+
+    const response = await fetch(url);
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "Unable to load league history."
+      );
+    }
+
+    const history = calculateLeagueHistory(data);
+
+    if (!history.length) {
+      message.textContent =
+        "No Golf Day results available for this season.";
+      return;
+    }
+
+    message.textContent =
+      data.season + " Season | " +
+      history.length + " Golf Days | " +
+      data.minimum_rounds + " qualifying rounds";
+
+    renderLeagueHistory(history);
+
+  } catch (error) {
+
+    message.textContent = error.message;
+
+  }
+}
+  
+function calculateLeagueHistory(data) {
+
+  const players = data.players;
+
+  const playedDayIds = new Set(
+    data.scores.map(score => Number(score.golf_day_id))
+  );
+
+  const days = [...data.golf_days]
+    .filter(day => playedDayIds.has(Number(day.id)))
+    .sort((a, b) =>
+      a.play_date.localeCompare(b.play_date) ||
+      Number(a.id) - Number(b.id)
+    );
+
+  const totals = new Map();
+  const history = [];
+
+  players.forEach(player => {
+    totals.set(Number(player.id), {
+      points: 0,
+      rounds: 0
+    });
+  });
+
+  days.forEach(day => {
+
+    data.scores
+      .filter(score =>
+        Number(score.golf_day_id) === Number(day.id)
+      )
+      .forEach(score => {
+
+        const total = totals.get(Number(score.player_id));
+
+        if (total) {
+          total.points += Number(score.stableford_score);
+          total.rounds++;
+        }
+
+      });
+
+    const standings = players
+      .map(player => {
+
+        const total = totals.get(Number(player.id));
+
+        return {
+          id: player.id,
+          name: player.first_name + " " + player.last_name,
+          first_name: player.first_name,
+          last_name: player.last_name,
+          rounds: total.rounds,
+          average: total.rounds
+            ? Number((total.points / total.rounds).toFixed(2))
+            : 0,
+          eligible: total.rounds >= data.minimum_rounds
+        };
+
+      })
+      .filter(player => player.rounds > 0)
+      .sort((a, b) =>
+        Number(b.eligible) - Number(a.eligible) ||
+        b.average - a.average ||
+        a.last_name.localeCompare(b.last_name) ||
+        a.first_name.localeCompare(b.first_name)
+      );
+
+    standings.forEach((player, index) => {
+      player.position = index + 1;
+    });
+
+    history.push({
+      id: day.id,
+      date: day.play_date,
+      course: day.course_name,
+      standings: standings
+    });
+
+  });
+
+  return history.reverse();
+
 }
   
 // MAIN PAGE NAVIGATION  
