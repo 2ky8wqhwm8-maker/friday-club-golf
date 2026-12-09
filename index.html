@@ -2970,7 +2970,7 @@ async function deleteGolfDay(golfDayId) {
 
 function updatePrizeWinnerOptions() {
 
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 8; i++) {
 
     const select =
       document.getElementById(`prize-winner-${i}`);
@@ -3002,7 +3002,7 @@ function updatePrizeTotal() {
 
   let totalPence = 0;
 
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 8; i++) {
 
     const winner =
       document.getElementById(`prize-winner-${i}`);
@@ -3035,10 +3035,11 @@ function updatePrizeTotal() {
   
 function renderGolfDayPrizes(players, prizes = []) {
 
-  const prizeTypes = [
+    const prizeTypes = [
     "Front 9",
     "Back 9",
     "Overall",
+    "Nearest the Pin",
     "Nearest the Pin",
     "First",
     "Second",
@@ -3063,13 +3064,23 @@ function renderGolfDayPrizes(players, prizes = []) {
 
   prizeTypes.forEach((type, index) => {
 
-    const existing = prizes.find(
+        const occurrence = prizeTypes
+      .slice(0, index)
+      .filter(prizeType => prizeType === type)
+      .length;
+
+    const existing = prizes.filter(
       prize => prize.prize_type === type
-    );
+    )[occurrence];
+
+    const displayType =
+      type === "Nearest the Pin"
+        ? `${type} ${occurrence + 1}`
+        : type;
 
     html += `
       <tr>
-        <td>${type}</td>
+        <td>${displayType}</td>
         <td>
           <select id="prize-winner-${index}"
                   onchange="updatePrizeTotal()">
@@ -3539,10 +3550,11 @@ if (
 
 function collectGolfDayPrizes(results) {
 
-  const prizeTypes = [
+    const prizeTypes = [
     "Front 9",
     "Back 9",
     "Overall",
+    "Nearest the Pin",
     "Nearest the Pin",
     "First",
     "Second",
