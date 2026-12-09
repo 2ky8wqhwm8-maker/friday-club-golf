@@ -3330,9 +3330,10 @@ async function saveAmendments() {
     }
 
     const data = await response.json();
-    const amendments = [];
+        const amendments = [];
     const deletions = [];
     const changes = [];
+    const participants = [];
 
     for (const player of data.players) {
       const handicapInput =
@@ -3371,6 +3372,12 @@ async function saveAmendments() {
         }
       }
 
+      if (score !== null) {
+        participants.push({
+          player_id: player.id
+        });
+      }
+      
       const previousScore =
         player.stableford_score == null
           ? null
@@ -3401,7 +3408,24 @@ async function saveAmendments() {
       );
     }
 
-    if (amendments.length === 0) {
+        const prizes = collectGolfDayPrizes(participants);
+
+    const existingPrizes = data.prizes || [];
+
+    const normalisePrizes = items =>
+      items.map(prize => ({
+        player_id: Number(prize.player_id),
+        prize_type: prize.prize_type,
+        amount_pence: Number(prize.amount_pence)
+      })).sort((a, b) =>
+        a.prize_type.localeCompare(b.prize_type)
+      );
+
+    const prizesChanged =
+      JSON.stringify(normalisePrizes(prizes)) !==
+      JSON.stringify(normalisePrizes(existingPrizes));
+
+    if (amendments.length === 0 && !prizesChanged) {
       alert("No amendments have been made.");
       return;
     }
@@ -3416,6 +3440,26 @@ async function saveAmendments() {
         deletions.join("\n");
     }
 
+    if (prizesChanged) {
+
+      const previousTotal = existingPrizes.reduce(
+        (total, prize) => total + Number(prize.amount_pence),
+        0
+      );
+
+      const newTotal = prizes.reduce(
+        (total, prize) => total + prize.amount_pence,
+        0
+      );
+
+      message +=
+        "\n\nGolf Day Prizes amended:" +
+        `\nPrizes awarded: ${existingPrizes.length} → ${prizes.length}` +
+        `\nTotal prize money: £${(previousTotal / 100).toFixed(2)}` +
+        ` → £${(newTotal / 100).toFixed(2)}`;
+
+    }
+    
     if (!confirm(message)) {
       return;
     }
@@ -3425,9 +3469,10 @@ async function saveAmendments() {
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({
+            body: JSON.stringify({
         golf_day_id: golfDayId,
-        amendments: amendments
+        amendments: amendments,
+        prizes: prizes
       })
     });
 
