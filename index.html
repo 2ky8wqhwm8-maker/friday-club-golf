@@ -1229,6 +1229,19 @@ header {
 
   <div id="results-players"></div>
 
+  <div id="results-prizes" style="display:none; margin-top:15px;">
+
+  <h3>Golf Day Prizes</h3>
+
+  <div id="results-prize-entries"></div>
+
+  <div style="margin:10px 0; font-weight:bold;">
+    Total Prize Money: 
+    <span id="results-prize-total">£0.00</span>
+  </div>
+
+</div>
+
 <button
   type="button"
   id="save-prepared-handicaps-button"
@@ -2955,6 +2968,137 @@ async function deleteGolfDay(golfDayId) {
   }
 }  
 
+function updatePrizeTotal() {
+
+  let totalPence = 0;
+
+  for (let i = 0; i < 7; i++) {
+
+    const winner =
+      document.getElementById(`prize-winner-${i}`);
+
+    const amount =
+      document.getElementById(`prize-amount-${i}`);
+
+    if (!winner || !amount) continue;
+
+    amount.disabled = !winner.value;
+
+    if (!winner.value) {
+      amount.value = "";
+      continue;
+    }
+
+    const value = Number(amount.value);
+
+    if (Number.isFinite(value) && value >= 0) {
+      totalPence += Math.round(value * 100);
+    }
+
+  }
+
+  document.getElementById("results-prize-total")
+    .textContent = "£" + (totalPence / 100).toFixed(2);
+
+}
+  
+function renderGolfDayPrizes(players, prizes = []) {
+
+  const prizeTypes = [
+    "Front 9",
+    "Back 9",
+    "Overall",
+    "Nearest the Pin",
+    "First",
+    "Second",
+    "Third"
+  ];
+
+  const container =
+    document.getElementById("results-prize-entries");
+
+  let html = `
+    <div class="table-container">
+      <table id="prize-entry-table">
+        <thead>
+          <tr>
+            <th>Prize</th>
+            <th>Winner</th>
+            <th class="number">Amount (£)</th>
+          </tr>
+        </thead>
+        <tbody>
+  `;
+
+  prizeTypes.forEach((type, index) => {
+
+    const existing = prizes.find(
+      prize => prize.prize_type === type
+    );
+
+    html += `
+      <tr>
+        <td>${type}</td>
+        <td>
+          <select id="prize-winner-${index}"
+                  onchange="updatePrizeTotal()">
+            <option value="">Not awarded</option>
+    `;
+
+    players.forEach(player => {
+
+      const selected =
+        Number(existing?.player_id) === Number(player.id)
+          ? "selected"
+          : "";
+
+      html += `
+        <option value="${Number(player.id)}" ${selected}>
+          ${String(player.first_name + " " + player.last_name)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")}
+        </option>
+      `;
+
+    });
+
+    html += `
+          </select>
+        </td>
+        <td class="number">
+          <input
+            type="number"
+            id="prize-amount-${index}"
+            min="0"
+            step="0.01"
+            value="${existing
+              ? (existing.amount_pence / 100).toFixed(2)
+              : ""}"
+            oninput="updatePrizeTotal()"
+            style="width:80px;"
+          >
+        </td>
+      </tr>
+    `;
+
+  });
+
+  html += `
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  container.innerHTML = html;
+
+  document.getElementById("results-prizes")
+    .style.display = "block";
+
+  updatePrizeTotal();
+
+}
+  
 // ========================================
 // ENTER RESULTS - LOAD PLAYERS AND SCORES
 // ========================================
@@ -2981,8 +3125,17 @@ async function loadScorePlayers() {
   const golfDayId =
     document.getElementById("results-golf-day").value;
 
-  const container =
+    const container =
     document.getElementById("results-players");
+
+  document.getElementById("results-prizes")
+    .style.display = "none";
+
+  document.getElementById("results-prize-entries")
+    .innerHTML = "";
+
+  document.getElementById("results-prize-total")
+    .textContent = "£0.00";
 
   if (!golfDayId) {
     container.innerHTML = "";
@@ -3061,7 +3214,9 @@ async function loadScorePlayers() {
       </div>
     `;
 
-    container.innerHTML = html;
+        container.innerHTML = html;
+
+    renderGolfDayPrizes(data.players, data.prizes || []);
 
   } catch (error) {
 
@@ -3304,6 +3459,71 @@ if (
   }
 }
 
+function collectGolfDayPrizes(results) {
+
+  const prizeTypes = [
+    "Front 9",
+    "Back 9",
+    "Overall",
+    "Nearest the Pin",
+    "First",
+    "Second",
+    "Third"
+  ];
+
+  const participants = new Set(
+    results.map(result => Number(result.player_id))
+  );
+
+  const prizes = [];
+
+  for (let i = 0; i < prizeTypes.length; i++) {
+
+    const winner =
+      document.getElementById(`prize-winner-${i}`);
+
+    const amount =
+      document.getElementById(`prize-amount-${i}`);
+
+    if (!winner || !amount) {
+      throw new Error("Prize entry fields are missing.");
+    }
+
+    if (!winner.value) continue;
+
+    const playerId = Number(winner.value);
+
+    if (!participants.has(playerId)) {
+      throw new Error(
+        `The winner of ${prizeTypes[i]} must have a Stableford score.`
+      );
+    }
+
+    const amountText = amount.value.trim();
+    const amountPence = Math.round(Number(amountText) * 100);
+
+    if (
+      !/^\d+(\.\d{1,2})?$/.test(amountText) ||
+      !Number.isSafeInteger(amountPence) ||
+      amountPence <= 0
+    ) {
+      throw new Error(
+        `Please enter a valid prize amount for ${prizeTypes[i]}.`
+      );
+    }
+
+    prizes.push({
+      player_id: playerId,
+      prize_type: prizeTypes[i],
+      amount_pence: amountPence
+    });
+
+  }
+
+  return prizes;
+
+}
+  
 async function saveResults() {
   const golfDayId =
     document.getElementById("results-golf-day").value;
@@ -3386,8 +3606,17 @@ async function saveResults() {
       return;
     }
 
+        const prizes = collectGolfDayPrizes(results);
+
+    const totalPrizeMoney = prizes.reduce(
+      (total, prize) => total + prize.amount_pence,
+      0
+    );
+
     if (!confirm(
       `Submit ${results.length} Stableford results and update ${handicaps.length} handicaps?\n\n` +
+      `Prizes awarded: ${prizes.length}\n` +
+      `Total prize money: £${(totalPrizeMoney / 100).toFixed(2)}\n\n` +
       "This Golf Day will be locked after submission."
     )) {
       return;
@@ -3398,10 +3627,11 @@ async function saveResults() {
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({
+            body: JSON.stringify({
         golf_day_id: Number(golfDayId),
         results: results,
-        handicaps: handicaps
+        handicaps: handicaps,
+        prizes: prizes
       })
     });
 
