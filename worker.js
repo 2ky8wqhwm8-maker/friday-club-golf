@@ -1899,12 +1899,20 @@ if (
     const body = await request.json();
     const golfDayId = Number(body.golf_day_id);
     const amendments = body.amendments;
+const submittedPrizes = body.prizes;
 
     if (
       !Number.isInteger(golfDayId) ||
       golfDayId <= 0 ||
       !Array.isArray(amendments) ||
-      amendments.length === 0
+            (
+        submittedPrizes !== undefined &&
+        !Array.isArray(submittedPrizes)
+      ) ||
+      (
+        amendments.length === 0 &&
+        submittedPrizes === undefined
+      )
     ) {
       return Response.json(
         { error: "Invalid amendment data." },
@@ -1925,8 +1933,19 @@ if (
       );
     }
 
-    const statements = [];
+        const statements = [];
     const seenPlayers = new Set();
+
+    // Load existing Golf Day participants.
+    const { results: existingResults } = await env.DB.prepare(`
+      SELECT player_id
+      FROM results
+      WHERE golf_day_id = ?
+    `).bind(golfDayId).all();
+
+    const participants = new Set(
+      existingResults.map(result => Number(result.player_id))
+    );
 
     for (const item of amendments) {
       const playerId = Number(item.player_id);
@@ -1952,7 +1971,10 @@ if (
 
       seenPlayers.add(playerId);
 
-      if (score === null || score === "") {
+            if (score === null || score === "") {
+
+        participants.delete(playerId);
+
         // Remove an incorrectly entered result.
         statements.push(
           env.DB.prepare(`
@@ -1962,6 +1984,7 @@ if (
           `).bind(golfDayId, playerId)
         );
       } else {
+                participants.add(playerId);
         const points = Number(score);
 
         if (!Number.isInteger(points) || points < 0) {
@@ -2003,6 +2026,113 @@ if (
       );
     }
 
+    // Validate amended Golf Day prizes.
+    const allowedPrizeTypes = new Set([
+      "Front 9",
+      "Back 9",
+      "Overall",
+      "Nearest the Pin",
+      "First",
+      "Second",
+      "Third"
+    ]);
+
+    const validatedPrizes = [];
+    const seenPrizeTypes = new Set();
+
+    if (submittedPrizes !== undefined) {
+
+      for (const prize of submittedPrizes) {
+
+        if (!prize || typeof prize !== "object") {
+          return Response.json(
+            { error: "Invalid prize entry." },
+            { status: 400 }
+          );
+        }
+
+        const playerId = Number(prize.player_id);
+        const prizeType = prize.prize_type;
+        const amountPence = prize.amount_pence;
+
+        if (
+          !Number.isInteger(playerId) ||
+          !participants.has(playerId) ||
+          !allowedPrizeTypes.has(prizeType) ||
+          seenPrizeTypes.has(prizeType) ||
+          !Number.isSafeInteger(amountPence) ||
+          amountPence <= 0
+        ) {
+          return Response.json(
+            { error: "Invalid or duplicate prize entry." },
+            { status: 400 }
+          );
+        }
+
+        seenPrizeTypes.add(prizeType);
+
+        validatedPrizes.push({
+          playerId,
+          prizeType,
+          amountPence
+        });
+
+      }
+    }
+
+    // Save amended Golf Day prizes.
+    if (submittedPrizes !== undefined) {
+
+      statements.push(
+        env.DB.prepare(`
+          DELETE FROM golf_day_prizes
+          WHERE golf_day_id = ?
+        `).bind(golfDayId)
+      );
+
+      for (const prize of validatedPrizes) {
+
+        statements.push(
+          env.DB.prepare(`
+            INSERT INTO golf_day_prizes
+              (golf_day_id, player_id, prize_type, amount_pence)
+            VALUES (?, ?, ?, ?)
+          `).bind(
+            golfDayId,
+            prize.playerId,
+            prize.prizeType,
+            prize.amountPence
+          )
+        );
+
+      }
+    }
+
+    // Protect existing prizes if prize data is omitted.
+    if (submittedPrizes === undefined) {
+
+      const { results: existingPrizes } =
+        await env.DB.prepare(`
+          SELECT player_id, prize_type
+          FROM golf_day_prizes
+          WHERE golf_day_id = ?
+        `).bind(golfDayId).all();
+
+      for (const prize of existingPrizes) {
+
+        if (!participants.has(Number(prize.player_id))) {
+
+          return Response.json(
+            {
+              error: `Remove or reassign the ${prize.prize_type} prize before deleting the player's result.`
+            },
+            { status: 400 }
+          );
+
+        }
+      }
+    }
+    
     await env.DB.batch(statements);
 
     return Response.json({
