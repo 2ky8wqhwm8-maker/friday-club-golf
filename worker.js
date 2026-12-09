@@ -2038,7 +2038,7 @@ const submittedPrizes = body.prizes;
     ]);
 
     const validatedPrizes = [];
-    const seenPrizeTypes = new Set();
+    const seenPrizeTypes = new Map();
 
     if (submittedPrizes !== undefined) {
 
@@ -2059,7 +2059,8 @@ const submittedPrizes = body.prizes;
           !Number.isInteger(playerId) ||
           !participants.has(playerId) ||
           !allowedPrizeTypes.has(prizeType) ||
-          seenPrizeTypes.has(prizeType) ||
+          (seenPrizeTypes.get(prizeType) || 0) >=
+  (prizeType === "Nearest the Pin" ? 2 : 1) ||
           !Number.isSafeInteger(amountPence) ||
           amountPence <= 0
         ) {
@@ -2069,7 +2070,10 @@ const submittedPrizes = body.prizes;
           );
         }
 
-        seenPrizeTypes.add(prizeType);
+        seenPrizeTypes.set(
+  prizeType,
+  (seenPrizeTypes.get(prizeType) || 0) + 1
+);
 
         validatedPrizes.push({
           playerId,
@@ -2284,7 +2288,7 @@ for (const item of submittedHandicaps) {
 
     const submittedPrizes = body.prizes;
     const validatedPrizes = [];
-    const seenPrizeTypes = new Set();
+    const seenPrizeTypes = new Map();
 
     if (submittedPrizes !== undefined) {
 
@@ -2312,7 +2316,8 @@ for (const item of submittedHandicaps) {
           !Number.isInteger(playerId) ||
           !seenPlayers.has(playerId) ||
           !allowedPrizeTypes.has(prizeType) ||
-          seenPrizeTypes.has(prizeType) ||
+          (seenPrizeTypes.get(prizeType) || 0) >=
+  (prizeType === "Nearest the Pin" ? 2 : 1) ||
           !Number.isSafeInteger(amountPence) ||
           amountPence <= 0
         ) {
@@ -2322,7 +2327,10 @@ for (const item of submittedHandicaps) {
           );
         }
 
-        seenPrizeTypes.add(prizeType);
+        seenPrizeTypes.set(
+  prizeType,
+  (seenPrizeTypes.get(prizeType) || 0) + 1
+);
 
         validatedPrizes.push({
           playerId,
