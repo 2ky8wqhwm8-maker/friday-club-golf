@@ -1858,8 +1858,19 @@ const { results } = await env.DB.prepare(`
   ORDER BY p.last_name, p.first_name
 `).bind(golfDayId, golfDayId).all();
 
+        const { results: prizes } = await env.DB.prepare(`
+      SELECT
+        player_id,
+        prize_type,
+        amount_pence
+      FROM golf_day_prizes
+      WHERE golf_day_id = ?
+      ORDER BY id
+    `).bind(golfDayId).all();
+
     return Response.json({
-      players: results
+      players: results,
+      prizes: prizes
     });
 
   } catch (error) {
@@ -2130,6 +2141,68 @@ for (const item of submittedHandicaps) {
       });
     }
 
+    // Validate Golf Day prizes.
+    const allowedPrizeTypes = new Set([
+      "Front 9",
+      "Back 9",
+      "Overall",
+      "Nearest the Pin",
+      "First",
+      "Second",
+      "Third"
+    ]);
+
+    const submittedPrizes = body.prizes;
+    const validatedPrizes = [];
+    const seenPrizeTypes = new Set();
+
+    if (submittedPrizes !== undefined) {
+
+      if (!Array.isArray(submittedPrizes)) {
+        return Response.json(
+          { error: "Invalid prize data." },
+          { status: 400 }
+        );
+      }
+
+      for (const prize of submittedPrizes) {
+
+        if (!prize || typeof prize !== "object") {
+          return Response.json(
+            { error: "Invalid prize entry." },
+            { status: 400 }
+          );
+        }
+
+        const playerId = Number(prize.player_id);
+        const prizeType = prize.prize_type;
+        const amountPence = prize.amount_pence;
+
+        if (
+          !Number.isInteger(playerId) ||
+          !seenPlayers.has(playerId) ||
+          !allowedPrizeTypes.has(prizeType) ||
+          seenPrizeTypes.has(prizeType) ||
+          !Number.isSafeInteger(amountPence) ||
+          amountPence <= 0
+        ) {
+          return Response.json(
+            { error: "Invalid or duplicate prize entry." },
+            { status: 400 }
+          );
+        }
+
+        seenPrizeTypes.add(prizeType);
+
+        validatedPrizes.push({
+          playerId,
+          prizeType,
+          amountPence
+        });
+
+      }
+    }
+    
     const statements = [];
 
    // Abort the batch if this Golf Day is already submitted.
@@ -2194,7 +2267,36 @@ for (const [playerId, handicap] of preparedMap) {
       );
     }
 
-      
+    // Save Golf Day prizes.
+    if (submittedPrizes !== undefined) {
+
+      // Remove any existing prizes for this Golf Day.
+      statements.push(
+        env.DB.prepare(`
+          DELETE FROM golf_day_prizes
+          WHERE golf_day_id = ?
+        `).bind(golfDayId)
+      );
+
+      // Insert the validated prizes.
+      for (const prize of validatedPrizes) {
+
+        statements.push(
+          env.DB.prepare(`
+            INSERT INTO golf_day_prizes
+              (golf_day_id, player_id, prize_type, amount_pence)
+            VALUES (?, ?, ?, ?)
+          `).bind(
+            golfDayId,
+            prize.playerId,
+            prize.prizeType,
+            prize.amountPence
+          )
+        );
+
+      }
+    }
+    
     // All statements succeed or all are rolled back.
     await env.DB.batch(statements);
 
