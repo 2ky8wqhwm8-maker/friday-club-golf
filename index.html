@@ -2968,6 +2968,36 @@ async function deleteGolfDay(golfDayId) {
   }
 }  
 
+function updatePrizeWinnerOptions() {
+
+  for (let i = 0; i < 7; i++) {
+
+    const select =
+      document.getElementById(`prize-winner-${i}`);
+
+    if (!select) continue;
+
+    for (const option of select.options) {
+
+      if (!option.value) continue;
+
+      const scoreInput =
+        document.getElementById(`score-${option.value}`);
+
+      const hasScore =
+        scoreInput &&
+        scoreInput.value.trim() !== "" &&
+        scoreInput.validity.valid &&
+        Number.isInteger(Number(scoreInput.value)) &&
+        Number(scoreInput.value) >= 0;
+
+      option.disabled = !hasScore;
+      option.hidden = !hasScore && !option.selected;
+
+    }
+  }
+}
+  
 function updatePrizeTotal() {
 
   let totalPence = 0;
@@ -2991,6 +3021,7 @@ function updatePrizeTotal() {
 
     const value = Number(amount.value);
 
+    
     if (Number.isFinite(value) && value >= 0) {
       totalPence += Math.round(value * 100);
     }
@@ -3201,6 +3232,7 @@ async function loadScorePlayers() {
               min="0"
               value="${player.stableford_score ?? ""}"
               id="score-${player.id}"
+oninput="updatePrizeWinnerOptions()"
               style="width: 70px;"
             >
           </td>
@@ -3217,6 +3249,7 @@ async function loadScorePlayers() {
         container.innerHTML = html;
 
     renderGolfDayPrizes(data.players, data.prizes || []);
+        updatePrizeWinnerOptions();
 
   } catch (error) {
 
@@ -3691,6 +3724,15 @@ async function saveResults() {
 
     document.getElementById("results-golf-day").value = "";
     document.getElementById("results-players").innerHTML = "";
+
+        document.getElementById("results-prizes")
+      .style.display = "none";
+
+    document.getElementById("results-prize-entries")
+      .innerHTML = "";
+
+    document.getElementById("results-prize-total")
+      .textContent = "£0.00";
 
     await loadGolfDays();
 await loadLeague();
