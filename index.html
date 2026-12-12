@@ -2303,11 +2303,18 @@ const golfDayDescription = golfDay
   ? `${formatUKDate(golfDay.play_date)} — ${golfDay.course_name}`
   : "Golf Day";
   console.log("Golf Day Report ID:", golfDayId);
-  document.getElementById("golf-day-results-view").style.display = "none";
-  document.getElementById("player-results-view").style.display = "none";
 
-  report.style.display = "block";
-  report.textContent = "Loading Golf Day Report...";
+const report = document.getElementById("golf-day-report");
+if (!report) return;
+
+document.getElementById("main-home").style.display = "none";
+document.getElementById("admin-card").style.display = "none";
+document.getElementById("main-results").style.display = "block";
+document.getElementById("golf-day-results-view").style.display = "none";
+document.getElementById("player-results-view").style.display = "none";
+
+report.style.display = "block";
+report.textContent = "Loading Golf Day Report...";
 
   try {
     const response = await fetch(
