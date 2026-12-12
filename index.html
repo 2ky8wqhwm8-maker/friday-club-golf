@@ -766,6 +766,17 @@ header {
 .hmrc-table tr:hover td {
   background-color: #eef5ee;
 }
+
+.compact-results-table th,
+.compact-results-table td {
+  padding: 4px 10px;
+  line-height: 1.2;
+  vertical-align: middle;
+}
+
+.compact-results-table th {
+  padding: 6px 10px;
+}
     
   </style>
 
@@ -2101,7 +2112,7 @@ const totalPrizeMoney = prizes.reduce(
     
     let html = `
       <div class="table-container">
-        <table>
+        <table class="compact-results-table">
           <thead>
             <tr>
               <th>Player</th>
