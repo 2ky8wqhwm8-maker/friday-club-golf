@@ -795,6 +795,7 @@ header {
     <button type="button" onclick="showMainSection('league-history')">League History</button>
   <button type="button" onclick="showMainSection('highlights')">Season Highlights</button>
   <button type="button" onclick="showMainSection('records')">Club Records</button>
+    <button type="button" onclick="showMainSection('hmrc')">HMRC Report</button>
   <button
   type="button"
   id="main-admin-button"
@@ -1500,6 +1501,30 @@ header {
 
 </div>
 <!-- End of Club Records -->
+
+    <div id="main-hmrc" style="display: none;">
+
+  <h2>HMRC Report</h2>
+
+  <p>
+    Season prize money and individual player winnings.
+  </p>
+
+  <div style="margin-bottom:15px;">
+    <label for="hmrc-season-selector">Season:</label>
+    <select
+      id="hmrc-season-selector"
+      onchange="loadHMRCReport()"
+    >
+      <option value="">Current Season</option>
+    </select>
+  </div>
+
+  <div id="hmrc-report-content">
+    Winnings will appear here.
+  </div>
+
+</div>
     
     <div id="main-results" style="display: none;">
 
@@ -4503,6 +4528,196 @@ function calculateLeagueHistory(data) {
   return history.reverse();
 
 }
+
+function renderHMRCReport(data) {
+
+  const container =
+    document.getElementById("hmrc-report-content");
+
+  const players = data.players || [];
+
+  const prizeTypes = [
+    ["Front 9", "#BFDBFE"],
+    ["Back 9", "#DDD6FE"],
+    ["Overall", "#BBF7D0"],
+    ["Nearest the Pin", "#FED7AA"],
+    ["First", "#FFD700"],
+    ["Second", "#D9D9D9"],
+    ["Third", "#D4A373"]
+  ];
+
+  const money = pence =>
+    Number(pence || 0) > 0
+      ? "£" + (Number(pence) / 100).toFixed(2)
+      : "—";
+
+  players.sort((a, b) =>
+    Number(b.total_winnings) - Number(a.total_winnings) ||
+    a.last_name.localeCompare(b.last_name) ||
+    a.first_name.localeCompare(b.first_name)
+  );
+
+  let html = `
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Pos</th>
+            <th>Player</th>
+            <th class="number">Played</th>
+
+            ${prizeTypes.map(([type, colour]) => `
+              <th class="number" style="
+                background:${colour};
+                color:#222;
+              ">
+                ${type}
+              </th>
+            `).join("")}
+
+            <th class="number">Prizes Won</th>
+            <th class="number">Total Winnings</th>
+          </tr>
+        </thead>
+        <tbody>
+  `;
+
+  let position = 0;
+
+  players.forEach((player, index) => {
+
+    if (
+      index === 0 ||
+      Number(player.total_winnings) !==
+      Number(players[index - 1].total_winnings)
+    ) {
+      position = index + 1;
+    }
+
+    html += `
+      <tr>
+        <td class="number">${position}</td>
+
+        <td style="white-space:nowrap;">
+          <a href="#"
+             onclick="showPlayerResults(${player.player_id}); return false;">
+            ${player.first_name} ${player.last_name}
+          </a>
+        </td>
+
+        <td class="number">${player.played}</td>
+
+        ${prizeTypes.map(([type]) => `
+          <td class="number" style="white-space:nowrap;">
+            ${money(player.prizes?.[type])}
+          </td>
+        `).join("")}
+
+        <td class="number">
+          ${player.prize_count || 0}
+        </td>
+
+        <td class="number" style="
+          font-weight:bold;
+          white-space:nowrap;
+        ">
+          ${money(player.total_winnings)}
+        </td>
+      </tr>
+    `;
+  });
+
+  html += `
+    <tr style="
+      background:#f0f0f0;
+      font-weight:bold;
+      border-top:2px solid #999;
+    ">
+      <td colspan="3">Season Totals</td>
+
+      ${prizeTypes.map(([type]) => `
+        <td class="number" style="white-space:nowrap;">
+          ${money(players.reduce(
+            (sum, p) => sum + Number(p.prizes?.[type] || 0),
+            0
+          ))}
+        </td>
+      `).join("")}
+
+      <td class="number">
+        ${players.reduce(
+          (sum, p) => sum + Number(p.prize_count || 0),
+          0
+        )}
+      </td>
+
+      <td class="number" style="white-space:nowrap;">
+        £${(players.reduce(
+          (sum, p) => sum + Number(p.total_winnings || 0),
+          0
+        ) / 100).toFixed(2)}
+      </td>
+    </tr>
+
+    </tbody>
+    </table>
+    </div>
+  `;
+
+  container.innerHTML = html;
+}
+  
+async function loadHMRCReport() {
+
+  const container =
+    document.getElementById("hmrc-report-content");
+
+  const selectedSeason =
+    document.getElementById("hmrc-season-selector").value;
+
+  container.innerHTML = "Loading HMRC Report...";
+
+  try {
+
+    const response = await fetch(
+      "/api/hmrc-report" +
+      (selectedSeason ? "?season=" + encodeURIComponent(selectedSeason) : ""),
+      { cache: "no-store" }
+    );
+
+    if (!response.ok) {
+      throw new Error("Unable to load HMRC Report");
+    }
+
+    const data = await response.json();
+
+    renderHMRCReport(data);
+
+  } catch (error) {
+    container.textContent = "Unable to load HMRC Report.";
+  }
+}
+  
+async function loadHMRCSeasons() {
+
+  const source =
+    document.getElementById("season-selector");
+
+  const target =
+    document.getElementById("hmrc-season-selector");
+
+  const previousSelection = target.value;
+
+  target.innerHTML = source.innerHTML;
+
+  target.value = previousSelection;
+
+  if (target.selectedIndex === -1) {
+    target.selectedIndex = 0;
+  }
+
+  await loadHMRCReport();
+}
   
 // MAIN PAGE NAVIGATION  
 function showMainSection(section) {
@@ -4535,6 +4750,7 @@ document.getElementById("admin-card").style.display = "none";
   
   document.getElementById("main-highlights").style.display = "none";
   document.getElementById("main-records").style.display = "none";
+  document.getElementById("main-hmrc").style.display = "none";
 
   if (section === "home") {
   document.getElementById("main-home").style.display = "block";
@@ -4574,6 +4790,11 @@ document.getElementById("admin-card").style.display = "none";
 if (section === "records") {
   document.getElementById("main-records").style.display = "block";
   loadClubRecords();
+}
+
+  if (section === "hmrc") {
+  document.getElementById("main-hmrc").style.display = "block";
+  loadHMRCSeasons();
 }
   
   if (section === "admin") {
@@ -6930,6 +7151,7 @@ const percentagePlayed = golfDaysHeld > 0
     document.getElementById("golf-day-results-view").style.display = "none";
     document.getElementById("player-results-view").style.display = "block";
     document.getElementById("main-home").style.display = "none";
+    document.getElementById("main-hmrc").style.display = "none";
     document.getElementById("admin-card").style.display = "none";
     document.getElementById("main-results").style.display = "block";
     
