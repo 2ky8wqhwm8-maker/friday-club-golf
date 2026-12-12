@@ -7040,7 +7040,8 @@ async function showPlayerResults(playerId, seasonOverride = null) {
     currentPlayerResultsSeason = selectedSeason;
 
 const response = await fetch(
-  `/api/player-results?player_id=${playerId}&season=${encodeURIComponent(selectedSeason)}`
+  `/api/player-results?player_id=${playerId}&season=${encodeURIComponent(selectedSeason)}`,
+  { cache: "no-store" }
 );
 
     const data = await response.json();
@@ -7055,6 +7056,25 @@ const response = await fetch(
       .filter(score => Number.isFinite(score));
 
     const roundsPlayed = scores.length;
+
+    const prizes = data.prizes || [];
+
+const totalPrizesWon = prizes.length;
+
+const totalSeasonWinnings = prizes.reduce(
+  (sum, prize) => sum + Number(prize.amount_pence || 0),
+  0
+);
+
+const prizeColours = {
+  "Front 9": "#BFDBFE",
+  "Back 9": "#DDD6FE",
+  "Overall": "#BBF7D0",
+  "Nearest the Pin": "#FED7AA",
+  "First": "#FFD700",
+  "Second": "#D9D9D9",
+  "Third": "#D4A373"
+};
 
     const golfDaysHeld = Number(data.golfDaysHeld) || 0;
 
@@ -7103,7 +7123,9 @@ const percentagePlayed = golfDaysHeld > 0
   ["Season Average", averageScore],
   ["Best Round", bestScore],
   ["Worst Round", worstScore],
-  ["Last 5 Average", lastFiveAverage]
+  ["Last 5 Average", lastFiveAverage],
+["Total Prizes Won", totalPrizesWon],
+["Total Season Winnings", "£" + (totalSeasonWinnings / 100).toFixed(2)]
 ].map(([label, value]) => `
     <div style="
       background: #f0f4f0;
@@ -7140,52 +7162,111 @@ const percentagePlayed = golfDaysHeld > 0
 </div>
 
 <div class="table-container">
-  <table>
-          <thead>
-            <tr>
-              <th>Golf Day</th>
-              <th class="number">H'cap</th>
-              <th class="number">Stableford</th>
-            </tr>
-          </thead>
+  <table class="compact-results-table">
+  <thead>
+    <tr>
+      <th>Golf Day</th>
+      <th class="number">H'cap</th>
+      <th class="number">Stableford</th>
+      <th>Prizes Won</th>
+      <th class="number">Winnings</th>
+    </tr>
+  </thead>
 
-          <tbody>
-            ${data.results.map(result => `
-              <tr>
-                <td>
-  <a href="#"
-   onclick="golfDayReportFromPlayer = true; showGolfDayReport(${result.golf_day_id}); return false;">
-    ${formatUKDate(result.play_date)}
-    — ${result.course_name}
-  </a>
-</td>
-                <td class="number">
-                  ${result.handicap ?? "—"}
-                </td>
-<td class="number">
-  <span style="
-    display: inline-block;
-    min-width: 24px;
-    padding: 3px 5px;
-    text-align: center;
-    border-radius: 4px;
-    background: ${
-      result.stableford_score < 20
-        ? "rgb(255, 200, 200)"
-        : result.stableford_score >= 30 && result.stableford_score < 36
-          ? "rgb(255, 220, 170)"
-          : result.stableford_score >= 36
-            ? "rgb(190, 235, 190)"
-            : "transparent"
-    };
-  ">
-    ${result.stableford_score}
-  </span>
-</td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
+  <tbody>
+    ${data.results.map(result => {
+
+      const dayPrizes = prizes.filter(prize =>
+        Number(prize.golf_day_id) === Number(result.golf_day_id)
+      );
+
+      const dayWinnings = dayPrizes.reduce(
+        (sum, prize) => sum + Number(prize.amount_pence || 0),
+        0
+      );
+
+      return `
+        <tr>
+          <td>
+            <a href="#"
+              onclick="golfDayReportFromPlayer = true; showGolfDayReport(${result.golf_day_id}); return false;">
+              ${formatUKDate(result.play_date)}
+              — ${result.course_name}
+            </a>
+          </td>
+
+          <td class="number">
+            ${result.handicap ?? "—"}
+          </td>
+
+          <td class="number">
+            <span style="
+              display: inline-block;
+              min-width: 24px;
+              padding: 3px 5px;
+              text-align: center;
+              border-radius: 4px;
+              background: ${
+                result.stableford_score < 20
+                  ? "rgb(255, 200, 200)"
+                  : result.stableford_score >= 30 && result.stableford_score < 36
+                    ? "rgb(255, 220, 170)"
+                    : result.stableford_score >= 36
+                      ? "rgb(190, 235, 190)"
+                      : "transparent"
+              };
+            ">
+              ${result.stableford_score}
+            </span>
+          </td>
+
+          <td>
+            ${dayPrizes.length
+              ? dayPrizes.map(prize => `
+                <span style="
+                  display:inline-block;
+                  background:${prizeColours[prize.prize_type] || "#EEE"};
+                  color:#222;
+                  padding:3px 7px;
+                  margin:2px;
+                  border-radius:5px;
+                  font-size:12px;
+                  font-weight:600;
+                  white-space:nowrap;
+                ">
+                  ${prize.prize_type}
+                </span>
+              `).join("")
+              : "—"
+            }
+          </td>
+
+          <td class="number" style="white-space:nowrap;">
+            ${dayWinnings > 0
+              ? "£" + (dayWinnings / 100).toFixed(2)
+              : "—"
+            }
+          </td>
+        </tr>
+      `;
+    }).join("")}
+
+    <tr style="
+      background:#f0f0f0;
+      font-weight:bold;
+      border-top:2px solid #999;
+    ">
+      <td colspan="3">Season Totals</td>
+
+      <td>${totalPrizesWon}</td>
+
+      <td class="number">
+        £${(totalSeasonWinnings / 100).toFixed(2)}
+      </td>
+    </tr>
+
+  </tbody>
+</table>
       </div>
     `;
     document.getElementById("golf-day-results-view").style.display = "none";
