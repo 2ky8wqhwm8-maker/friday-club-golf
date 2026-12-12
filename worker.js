@@ -4023,6 +4023,152 @@ const mostRoundsPlayed = await env.DB.prepare(`
     );
   }
 }
+
+if (url.pathname === "/api/hmrc-report") {
+
+  try {
+
+    const member = await env.DB.prepare(`
+      SELECT id
+      FROM players
+      WHERE LOWER(email) = LOWER(?)
+        AND membership_status = 'approved'
+      LIMIT 1
+    `).bind(email).first();
+
+    if (!member) {
+      return Response.json(
+        { error: "Approved membership required." },
+        { status: 403 }
+      );
+    }
+
+    const requestedSeason = url.searchParams.get("season");
+
+    const season = await env.DB.prepare(`
+      SELECT id, name, status
+      FROM seasons
+      WHERE
+        (? IS NULL AND status = 'current')
+        OR
+        (? IS NOT NULL AND id = ?)
+      LIMIT 1
+    `).bind(
+      requestedSeason,
+      requestedSeason,
+      requestedSeason
+    ).first();
+
+    if (!season) {
+      return Response.json(
+        { error: "Season not found." },
+        { status: 404 }
+      );
+    }
+
+    const { results: players } = await env.DB.prepare(`
+      SELECT
+        p.id AS player_id,
+        p.first_name,
+        p.last_name,
+        COUNT(DISTINCT r.golf_day_id) AS played
+      FROM players p
+      JOIN results r
+        ON r.player_id = p.id
+      JOIN golf_days gd
+        ON gd.id = r.golf_day_id
+      WHERE gd.season_id = ?
+        AND r.stableford_score IS NOT NULL
+      GROUP BY
+        p.id,
+        p.first_name,
+        p.last_name
+      ORDER BY
+        p.last_name,
+        p.first_name
+    `).bind(season.id).all();
+
+    const { results: prizes } = await env.DB.prepare(`
+      SELECT
+        gdp.player_id,
+        gdp.prize_type,
+        COUNT(*) AS prize_count,
+        SUM(gdp.amount_pence) AS amount_pence
+      FROM golf_day_prizes gdp
+      JOIN golf_days gd
+        ON gd.id = gdp.golf_day_id
+      WHERE gd.season_id = ?
+      GROUP BY
+        gdp.player_id,
+        gdp.prize_type
+    `).bind(season.id).all();
+
+    const playersById = new Map();
+
+    players.forEach(player => {
+
+      player.prizes = {
+        "Front 9": 0,
+        "Back 9": 0,
+        "Overall": 0,
+        "Nearest the Pin": 0,
+        "First": 0,
+        "Second": 0,
+        "Third": 0
+      };
+
+      player.prize_count = 0;
+      player.total_winnings = 0;
+
+      playersById.set(Number(player.player_id), player);
+
+    });
+
+    prizes.forEach(prize => {
+
+      const player = playersById.get(
+        Number(prize.player_id)
+      );
+
+      if (!player) return;
+
+      const amount = Number(prize.amount_pence || 0);
+
+      player.prizes[prize.prize_type] = amount;
+
+      player.prize_count += Number(prize.prize_count);
+
+      player.total_winnings += amount;
+
+    });
+
+    players.sort((a, b) =>
+      b.total_winnings - a.total_winnings ||
+      a.last_name.localeCompare(b.last_name) ||
+      a.first_name.localeCompare(b.first_name)
+    );
+
+    return Response.json(
+      {
+        season: season.name,
+        players: players
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store"
+        }
+      }
+    );
+
+  } catch (error) {
+
+    return Response.json(
+      { error: error.message },
+      { status: 500 }
+    );
+
+  }
+}
     
 // ========================================
 // ADMIN FULL LEAGUE TABLE
