@@ -1164,9 +1164,27 @@ if (url.pathname === "/api/golf-day-results") {
         p.first_name
     `).bind(golfDayId).all();
 
-    return Response.json({
-      results: results
-    });
+    const { results: prizes } = await env.DB.prepare(`
+  SELECT
+    player_id,
+    prize_type,
+    amount_pence
+  FROM golf_day_prizes
+  WHERE golf_day_id = ?
+  ORDER BY id
+`).bind(golfDayId).all();
+
+return Response.json(
+  {
+    results: results,
+    prizes: prizes
+  },
+  {
+    headers: {
+      "Cache-Control": "no-store"
+    }
+  }
+);
 
   } catch (error) {
     return Response.json(
