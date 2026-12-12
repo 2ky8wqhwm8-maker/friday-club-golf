@@ -1614,12 +1614,33 @@ const golfDaysHeld = await env.DB.prepare(`
     AND results_submitted = 1
 `).bind(season.id).first();
     
-    return Response.json({
-  player: player,
-  season: season.name,
-  results: results,
-  golfDaysHeld: golfDaysHeld.total
-});
+    const { results: prizes } = await env.DB.prepare(`
+  SELECT
+    gdp.golf_day_id,
+    gdp.prize_type,
+    gdp.amount_pence
+  FROM golf_day_prizes gdp
+  JOIN golf_days gd
+    ON gd.id = gdp.golf_day_id
+  WHERE gdp.player_id = ?
+    AND gd.season_id = ?
+  ORDER BY gd.play_date DESC, gdp.id ASC
+`).bind(playerId, season.id).all();
+
+return Response.json(
+  {
+    player: player,
+    season: season.name,
+    results: results,
+    golfDaysHeld: golfDaysHeld.total,
+    prizes: prizes
+  },
+  {
+    headers: {
+      "Cache-Control": "no-store"
+    }
+  }
+);
 
   } catch (error) {
     return Response.json(
