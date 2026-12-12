@@ -746,6 +746,27 @@ header {
 .league-history-player:hover {
   font-weight: bold;
 }
+
+.hmrc-table th,
+.hmrc-table td {
+  padding: 4px 8px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.hmrc-table th {
+  padding: 7px 8px;
+  white-space: nowrap;
+}
+
+.hmrc-table td {
+  vertical-align: middle;
+}
+
+.hmrc-table tr:hover td {
+  background-color: #eef5ee;
+}
+    
   </style>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
@@ -4559,7 +4580,7 @@ function renderHMRCReport(data) {
 
   let html = `
     <div class="table-container">
-      <table>
+      <table class="hmrc-table">
         <thead>
           <tr>
             <th>Pos</th>
@@ -4596,7 +4617,9 @@ function renderHMRCReport(data) {
 
     html += `
       <tr>
-        <td class="number">${position}</td>
+        <td class="number">
+  ${Number(player.total_winnings) > 0 ? position : "—"}
+</td>
 
         <td style="white-space:nowrap;">
           <a href="#"
