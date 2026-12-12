@@ -2298,6 +2298,7 @@ const golfDayDescription = golfDay
     const score = Number(r.stableford_score);
 
     return {
+  player_id: r.player_id,
   name: `${r.first_name} ${r.last_name}`,
   handicap: r.handicap,
   score: score,
@@ -2451,7 +2452,50 @@ if (Number(average) >= 33) {
       ["36+ Scores", over36]
     ];
 
+const prizes = data.prizes || [];
+
+const prizeColours = {
+  "First": "#FFD700",
+  "Second": "#D9D9D9",
+  "Third": "#D4A373",
+  "Front 9": "#BFDBFE",
+  "Back 9": "#DDD6FE",
+  "Overall": "#BBF7D0",
+  "Nearest the Pin": "#FED7AA"
+};
+
+const totalPrizeMoney = prizes.reduce(
+  (total, prize) => total + Number(prize.amount_pence),
+  0
+);
+    
 const fullResultsRows = scores.map((r, i) => {
+    const playerPrizes = prizes.filter(prize =>
+    Number(prize.player_id) === Number(r.player_id)
+  );
+
+  const playerWinnings = playerPrizes.reduce(
+    (total, prize) => total + Number(prize.amount_pence),
+    0
+  );
+
+  const prizeBadges = playerPrizes.length
+    ? playerPrizes.map(prize => `
+        <span style="
+          display:inline-block;
+          background:${prizeColours[prize.prize_type] || "#EEEEEE"};
+          color:#222;
+          padding:3px 7px;
+          margin:2px;
+          border-radius:5px;
+          font-size:12px;
+          font-weight:600;
+          white-space:nowrap;
+        ">
+          ${prize.prize_type}
+        </span>
+      `).join("")
+    : "—";
   const movement = leagueMovements.find(
     p => p.name === r.name
   );
@@ -2470,7 +2514,18 @@ const fullResultsRows = scores.map((r, i) => {
       <td>${r.name}</td>
       <td class="number">${r.handicap ?? "—"}</td>
       <td class="number">${r.score}</td>
-      <td class="number">${movement?.before ?? "—"}</td>
+
+<td>
+  ${prizeBadges}
+</td>
+
+<td class="number" style="font-weight:600; white-space:nowrap;">
+  ${playerWinnings > 0
+    ? "£" + (playerWinnings / 100).toFixed(2)
+    : "—"}
+</td>
+
+<td class="number">${movement?.before ?? "—"}</td>
       <td class="number">${movement?.after ?? "—"}</td>
       <td class="number">${changeText}</td>
     </tr>
@@ -2572,14 +2627,29 @@ ${personalBests.length ? `
         <th>Player</th>
         <th class="number">H'cap</th>
         <th class="number">Points</th>
-        <th class="number">Before</th>
+<th>Prizes Won</th>
+<th class="number">Winnings</th>
+<th class="number">Before</th>
         <th class="number">After</th>
         <th class="number">Change</th>
       </tr>
     </thead>
     <tbody>
-      ${fullResultsRows}
-        </tbody>
+  ${fullResultsRows}
+
+  <tr style="
+    background:#f0f0f0;
+    font-weight:bold;
+    border-top:2px solid #999;
+  ">
+    <td colspan="5">Total Prize Money</td>
+    <td class="number" style="white-space:nowrap;">
+      £${(totalPrizeMoney / 100).toFixed(2)}
+    </td>
+    <td colspan="3"></td>
+  </tr>
+
+</tbody>
   </table>
 </div>
 
