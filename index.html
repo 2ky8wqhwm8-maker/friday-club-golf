@@ -3738,7 +3738,7 @@ if (
   currentPlayerResultsId !== null &&
   document.getElementById("player-results-view").style.display !== "none"
 ) {
-  await showPlayerResults(currentPlayerResultsId);
+  await showPlayerResults(currentPlayerResultsId, currentPlayerResultsSeason);
 }
 
   } catch (error) {
@@ -4623,7 +4623,7 @@ function renderHMRCReport(data) {
 
         <td style="white-space:nowrap;">
           <a href="#"
-             onclick="showPlayerResults(${player.player_id}); return false;">
+             onclick="showPlayerResults(${player.player_id}, document.getElementById('hmrc-season-selector').value); return false;">
             ${player.first_name} ${player.last_name}
           </a>
         </td>
@@ -7012,15 +7012,19 @@ async function updateVersion(id) {
 // INDIVIDUAL PLAYER RESULTS
 // ========================================
 let currentPlayerResultsId = null;
+  let currentPlayerResultsSeason = null;
 let golfDayReportFromPlayer = false;
   
-async function showPlayerResults(playerId) {
+async function showPlayerResults(playerId, seasonOverride = null) {
 
   currentPlayerResultsId = playerId;
 
   try {
     const selectedSeason =
-  document.getElementById("season-selector").value;
+      seasonOverride !== null
+        ? seasonOverride
+        : document.getElementById("season-selector").value;
+    currentPlayerResultsSeason = selectedSeason;
 
 const response = await fetch(
   `/api/player-results?player_id=${playerId}&season=${encodeURIComponent(selectedSeason)}`
