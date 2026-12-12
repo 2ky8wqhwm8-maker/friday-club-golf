@@ -2036,21 +2036,68 @@ async function loadGolfDayResults() {
       return;
     }
 
+const prizes = data.prizes || [];
+
+const prizeColours = {
+  "First": "#FFD700",
+  "Second": "#D9D9D9",
+  "Third": "#D4A373",
+  "Front 9": "#BFDBFE",
+  "Back 9": "#DDD6FE",
+  "Overall": "#BBF7D0",
+  "Nearest the Pin": "#FED7AA"
+};
+
+const totalPrizeMoney = prizes.reduce(
+  (total, prize) => total + Number(prize.amount_pence),
+  0
+);
+    
     let html = `
       <div class="table-container">
         <table>
           <thead>
             <tr>
               <th>Player</th>
-              <th class="number">H'cap</th>
-              <th class="number">Stableford</th>
+<th class="number">H'cap</th>
+<th class="number">Stableford</th>
+<th>Prizes Won</th>
+<th class="number">Winnings</th>
             </tr>
           </thead>
           <tbody>
     `;
 
     data.results.forEach(result => {
-      html += `
+
+  const playerPrizes = prizes.filter(prize =>
+    Number(prize.player_id) === Number(result.player_id)
+  );
+
+  const playerWinnings = playerPrizes.reduce(
+    (total, prize) => total + Number(prize.amount_pence),
+    0
+  );
+
+  const prizeBadges = playerPrizes.length
+    ? playerPrizes.map(prize => `
+        <span style="
+          display:inline-block;
+          background:${prizeColours[prize.prize_type] || "#EEEEEE"};
+          color:#222;
+          padding:3px 7px;
+          margin:2px;
+          border-radius:5px;
+          font-size:12px;
+          font-weight:600;
+          white-space:nowrap;
+        ">
+          ${prize.prize_type}
+        </span>
+      `).join("")
+    : "—";
+
+  html += `
         <tr>
           <td>
             ${result.first_name} ${result.last_name}
@@ -2059,17 +2106,37 @@ async function loadGolfDayResults() {
             ${result.handicap ?? "—"}
           </td>
           <td class="number">
-            ${result.stableford_score}
-          </td>
+  ${result.stableford_score}
+</td>
+
+<td>
+  ${prizeBadges}
+</td>
+
+<td class="number" style="font-weight:600; white-space:nowrap;">
+  ${playerWinnings > 0
+    ? "£" + (playerWinnings / 100).toFixed(2)
+    : "—"}
+</td>
         </tr>
       `;
     });
 
     html += `
-          </tbody>
-        </table>
-      </div>
-    `;
+        <tr style="
+          background:#f0f0f0;
+          font-weight:bold;
+          border-top:2px solid #999;
+        ">
+          <td colspan="4">Total Prize Money</td>
+          <td class="number" style="white-space:nowrap;">
+            £${(totalPrizeMoney / 100).toFixed(2)}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+`;
 
     container.innerHTML = html;
 
