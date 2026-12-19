@@ -772,11 +772,11 @@ if (
     }
 
     const season = await env.DB.prepare(`
-      SELECT id
-      FROM seasons
-      WHERE status = 'current'
-      LIMIT 1
-    `).first();
+  SELECT id, start_date, end_date
+  FROM seasons
+  WHERE status = 'current'
+  LIMIT 1
+`).first();
 
     if (!season) {
       return Response.json(
@@ -784,6 +784,18 @@ if (
         { status: 400 }
       );
     }
+
+    if (
+  plannedDay.play_date < season.start_date ||
+  plannedDay.play_date > season.end_date
+) {
+  return Response.json(
+    {
+      error: "This Golf Day falls outside the current season. Please retain it in Availability Planning until the appropriate season is active."
+    },
+    { status: 400 }
+  );
+}
 
     const result = await env.DB.prepare(`
       INSERT INTO golf_days
@@ -962,11 +974,11 @@ if (url.pathname === "/api/admin/create-golf-day" && request.method === "POST") 
     }
 
     const season = await env.DB.prepare(`
-      SELECT id
-      FROM seasons
-      WHERE status = 'current'
-      LIMIT 1
-    `).first();
+  SELECT id, start_date, end_date
+  FROM seasons
+  WHERE status = 'current'
+  LIMIT 1
+`).first();
 
     if (!season) {
       return Response.json(
@@ -974,6 +986,18 @@ if (url.pathname === "/api/admin/create-golf-day" && request.method === "POST") 
         { status: 400 }
       );
     }
+
+    if (
+  playDate < season.start_date ||
+  playDate > season.end_date
+) {
+  return Response.json(
+    {
+      error: "The Golf Day date must fall within the current season."
+    },
+    { status: 400 }
+  );
+}
 
     const course = await env.DB.prepare(`
       SELECT id
@@ -3546,22 +3570,22 @@ if (
   const nextSeasonName = `${nextYear} Season`;
 
   const existingNextSeason = await env.DB.prepare(`
-    SELECT id
-    FROM seasons
-    WHERE name = ?
-       OR start_date = ?
-    LIMIT 1
-  `).bind(
-    nextSeasonName,
-    `${nextYear}-01-01`
-  ).first();
+  SELECT id
+  FROM seasons
+  WHERE name = ?
+     OR start_date = ?
+  LIMIT 1
+`).bind(
+  nextSeasonName,
+  `${nextYear}-01-01`
+).first();
 
-  if (existingNextSeason) {
-    return Response.json(
-      { error: "The next season already exists." },
-      { status: 409 }
-    );
-  }
+if (existingNextSeason) {
+  return Response.json(
+    { error: "The next season already exists." },
+    { status: 409 }
+  );
+}
 
   const { results: players } = await env.DB.prepare(`
   SELECT
@@ -3622,18 +3646,19 @@ const archiveStatements = finalStandings.map(player =>
 );
 
 const rolloverStatements = [
+
   env.DB.prepare(`
     UPDATE seasons
     SET status = 'completed'
     WHERE id = ?
-  AND status = 'current'
-  AND end_date <= DATE('now')
-  AND NOT EXISTS (
-    SELECT 1
-    FROM golf_days
-    WHERE season_id = ?
-      AND COALESCE(results_submitted, 0) = 0
-  )
+      AND status = 'current'
+      AND end_date <= DATE('now')
+      AND NOT EXISTS (
+        SELECT 1
+        FROM golf_days
+        WHERE season_id = ?
+          AND COALESCE(results_submitted, 0) = 0
+      )
   `).bind(season.id, season.id),
 
   env.DB.prepare(`
@@ -3645,26 +3670,20 @@ const rolloverStatements = [
       status
     )
     SELECT ?, ?, ?, ?, 'current'
-WHERE EXISTS (
-  SELECT 1
-  FROM seasons
-  WHERE id = ?
-    AND status = 'completed'
-)
-AND NOT EXISTS (
-  SELECT 1
-  FROM seasons
-  WHERE name = ?
-)
-
+    WHERE EXISTS (
+      SELECT 1
+      FROM seasons
+      WHERE id = ?
+        AND status = 'completed'
+    )
   `).bind(
-  nextSeasonName,
-  `${nextYear}-01-01`,
-  `${nextYear}-12-31`,
-  season.minimum_rounds,
-    season.id,
-  nextSeasonName
-)
+    nextSeasonName,
+    `${nextYear}-01-01`,
+    `${nextYear}-12-31`,
+    season.minimum_rounds,
+    season.id
+  )
+
 ];
 
 if (finalStandings.length === 0) {
