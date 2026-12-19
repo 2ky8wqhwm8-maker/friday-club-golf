@@ -1816,10 +1816,14 @@ if (url.pathname === "/api/admin/delete-golf-day" && request.method === "POST") 
       );
     }
 
-    const existing = await env.DB.prepare(`
-      SELECT id
-      FROM golf_days
-      WHERE id = ?
+        const existing = await env.DB.prepare(`
+      SELECT
+        gd.id,
+        s.status AS season_status
+      FROM golf_days gd
+      JOIN seasons s
+        ON s.id = gd.season_id
+      WHERE gd.id = ?
       LIMIT 1
     `).bind(golfDayId).first();
 
@@ -1830,9 +1834,23 @@ if (url.pathname === "/api/admin/delete-golf-day" && request.method === "POST") 
       );
     }
 
+        if (existing.season_status !== "current") {
+      return Response.json(
+        {
+          error: "Golf Days belonging to completed seasons cannot be deleted."
+        },
+        { status: 409 }
+      );
+    }
+
    await env.DB.batch([
   env.DB.prepare(`
     DELETE FROM golf_day_notice
+    WHERE golf_day_id = ?
+  `).bind(golfDayId),
+
+       env.DB.prepare(`
+    DELETE FROM golf_day_prizes
     WHERE golf_day_id = ?
   `).bind(golfDayId),
 
