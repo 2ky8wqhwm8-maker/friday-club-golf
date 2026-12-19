@@ -5028,9 +5028,16 @@ function renderHMRCReport(data) {
     0
   );
 
-  const totalProfit = incompleteRecords
-    ? null
-    : totalWinnings - totalPaidIn;
+  const hasRecordedContributions = players.some(
+  player => Number(player.recorded_rounds) > 0
+);
+
+const totalProfit = hasRecordedContributions
+  ? players.reduce(
+      (sum, player) => sum + Number(player.net_profit ?? 0),
+      0
+    )
+  : null;
 
   players.sort((a, b) => {
 
@@ -5199,9 +5206,9 @@ function renderHMRCReport(data) {
         color:#b45309;
       ">
         * Contributions have not been recorded for all Golf Days.
-        Paid In totals are incomplete.
-        Profit/Loss and rankings will appear when the relevant
-        contribution records are complete.
+Paid In, Profit/Loss and rankings are based on Golf Days
+with recorded contributions. Total Winnings includes
+all recorded prize money.
       </div>
     `;
 
