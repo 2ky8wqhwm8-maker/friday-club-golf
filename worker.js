@@ -1848,11 +1848,16 @@ if (url.pathname === "/api/admin/update-golf-day" && request.method === "POST") 
     }
 
     const golfDay = await env.DB.prepare(`
-      SELECT id
-      FROM golf_days
-      WHERE id = ?
-      LIMIT 1
-    `).bind(golfDayId).first();
+  SELECT
+    gd.id,
+    s.start_date,
+    s.end_date
+  FROM golf_days gd
+  JOIN seasons s
+    ON s.id = gd.season_id
+  WHERE gd.id = ?
+  LIMIT 1
+`).bind(golfDayId).first();
 
     if (!golfDay) {
       return Response.json(
@@ -1860,6 +1865,18 @@ if (url.pathname === "/api/admin/update-golf-day" && request.method === "POST") 
         { status: 404 }
       );
     }
+
+    if (
+  playDate < golfDay.start_date ||
+  playDate > golfDay.end_date
+) {
+  return Response.json(
+    {
+      error: "The Golf Day date must remain within its assigned season."
+    },
+    { status: 400 }
+  );
+}
 
     await env.DB.prepare(`
       UPDATE golf_days
