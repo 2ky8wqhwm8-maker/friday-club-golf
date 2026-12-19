@@ -714,6 +714,62 @@ if (
   }
 }
 
+    if (
+  url.pathname === "/api/admin/remove-planned-golf-day" &&
+  request.method === "POST"
+) {
+
+  if (!isAdmin) {
+    return Response.json(
+      { error: "Administrator access required." },
+      { status: 403 }
+    );
+  }
+
+  try {
+
+    const body = await request.json();
+
+    const playDate =
+      String(body.play_date || "").trim();
+
+    if (!playDate) {
+      return Response.json(
+        { error: "Please select a Friday." },
+        { status: 400 }
+      );
+    }
+
+    const result = await env.DB.prepare(`
+      DELETE FROM planned_golf_days
+      WHERE play_date = ?
+        AND status = 'planned'
+        AND golf_day_id IS NULL
+    `).bind(playDate).run();
+
+    if (result.meta.changes === 0) {
+      return Response.json(
+        {
+          error: "No removable planned Golf Day exists for this date."
+        },
+        { status: 400 }
+      );
+    }
+
+    return Response.json({
+      success: true
+    });
+
+  } catch (error) {
+
+    return Response.json(
+      { error: "Unable to remove planned Golf Day." },
+      { status: 500 }
+    );
+
+  }
+}
+
 // ========================================
 // ADMIN - CONFIRM BOOKED GOLF DAY
 // ========================================
