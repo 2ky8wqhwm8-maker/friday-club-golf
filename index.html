@@ -1659,6 +1659,16 @@ header {
   <div id="golf-day-results-view">
     <h2>Golf Day Results</h2>
 
+    <label for="results-season-selector">Season</label>
+
+<select
+  id="results-season-selector"
+  onchange="loadResultsGolfDays()"
+  style="margin-right: 15px;"
+>
+  <option value="">Current Season</option>
+</select>
+
     <label for="view-results-golf-day">Golf Day</label>
 
     <select id="view-results-golf-day" onchange="loadGolfDayResults()">
@@ -2126,7 +2136,34 @@ option.textContent =
 
  async function loadResultsGolfDays() {
   try {
-    const response = await fetch("/api/golf-days");
+
+    const seasonSelect =
+      document.getElementById("results-season-selector");
+
+    const previousSelection = seasonSelect.value;
+
+    seasonSelect.innerHTML =
+      document.getElementById("season-selector").innerHTML;
+
+    seasonSelect.value = previousSelection;
+
+    if (seasonSelect.selectedIndex < 0) {
+      seasonSelect.selectedIndex = 0;
+    }
+
+    const season = seasonSelect.value;
+
+    const apiUrl = season
+      ? `/api/golf-days?season=${encodeURIComponent(season)}`
+      : "/api/golf-days";
+
+    document.getElementById("golf-day-results").textContent =
+      "Select a golf day to view the results.";
+
+    const response = await fetch(apiUrl, {
+      cache: "no-store"
+    });
+
     const data = await response.json();
 
     const select =
