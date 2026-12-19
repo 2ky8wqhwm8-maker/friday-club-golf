@@ -4101,6 +4101,62 @@ const mostRoundsPlayed = await env.DB.prepare(`
   }
 }
 
+    if (
+  url.pathname === "/api/seasons" &&
+  request.method === "GET"
+) {
+
+  try {
+
+    const member = await env.DB.prepare(`
+      SELECT id
+      FROM players
+      WHERE LOWER(email) = LOWER(?)
+        AND membership_status = 'approved'
+      LIMIT 1
+    `).bind(email).first();
+
+    if (!member && !isAdmin) {
+      return Response.json(
+        { error: "Approved membership required." },
+        { status: 403 }
+      );
+    }
+
+    const { results: seasons } = await env.DB.prepare(`
+      SELECT
+        id,
+        name,
+        start_date,
+        end_date,
+        minimum_rounds,
+        status
+      FROM seasons
+      WHERE status IN ('current', 'completed')
+      ORDER BY
+        CASE WHEN status = 'current' THEN 0 ELSE 1 END,
+        start_date DESC
+    `).all();
+
+    return Response.json(
+      { seasons: seasons },
+      {
+        headers: {
+          "Cache-Control": "no-store"
+        }
+      }
+    );
+
+  } catch (error) {
+
+    return Response.json(
+      { error: "Unable to load seasons." },
+      { status: 500 }
+    );
+
+  }
+}
+
 if (url.pathname === "/api/hmrc-report") {
 
   try {
