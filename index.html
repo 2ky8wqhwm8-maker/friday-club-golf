@@ -3980,9 +3980,27 @@ const contributionChanged =
       return;
     }
 
-    let message =
-      `Save ${amendments.length} amendment(s)?\n\n` +
-      changes.join("\n");
+    const amendmentSummary = [];
+
+if (amendments.length > 0) {
+  amendmentSummary.push(
+    `${amendments.length} player result amendment(s)`
+  );
+}
+
+if (prizesChanged) {
+  amendmentSummary.push("Prize money amendments");
+}
+
+if (contributionChanged) {
+  amendmentSummary.push("Contribution per player amendment");
+}
+
+let message =
+  "Save the following amendments?\n\n" +
+  amendmentSummary.join("\n") +
+  "\n\n" +
+  changes.join("\n");
 
     if (deletions.length > 0) {
       message +=
@@ -4087,7 +4105,10 @@ if (contributionPence !== null) {
       );
     }
 
-    alert(`${saveData.amended} amendment(s) saved successfully.`);
+    alert(
+  "Amendments saved successfully:\n\n" +
+  amendmentSummary.join("\n")
+);
 
     await loadScorePlayers();
 await loadLiveLeague();
