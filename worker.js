@@ -1142,6 +1142,10 @@ if (url.pathname === "/api/admin/golf-days") {
 if (url.pathname === "/api/golf-days") {
 
   try {
+
+    const requestedSeason =
+      url.searchParams.get("season");
+
     const { results } = await env.DB.prepare(`
       SELECT
         gd.id,
@@ -1154,9 +1158,17 @@ if (url.pathname === "/api/golf-days") {
         ON c.id = gd.course_id
       JOIN seasons s
         ON s.id = gd.season_id
-      WHERE s.status = 'current'
+            WHERE (
+        (? IS NULL AND s.status = 'current')
+        OR
+        (? IS NOT NULL AND s.id = ?)
+      )
       ORDER BY gd.play_date DESC
-    `).all();
+    `).bind(
+      requestedSeason,
+      requestedSeason,
+      requestedSeason
+    ).all();
 
     return Response.json({
       golf_days: results
