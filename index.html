@@ -1262,6 +1262,50 @@ header {
 
   <div id="results-players"></div>
 
+  <div id="results-contributions"
+     style="display:none; margin-top:15px;">
+
+  <h3>Golf Day Contributions</h3>
+
+  <div style="display:flex; gap:20px; align-items:center;
+              flex-wrap:wrap; margin-bottom:10px;">
+
+    <div>
+      <label for="contribution-per-player">
+        Contribution per player:
+      </label>
+
+      £ <input type="number"
+               id="contribution-per-player"
+               min="0"
+               step="0.01"
+               style="width:80px;"
+               oninput="updateContributionTotal()">
+    </div>
+
+    <div>
+      Players:
+      <strong id="contribution-player-count">0</strong>
+    </div>
+
+    <div>
+      Total Contributions:
+      <strong id="contribution-total">£0.00</strong>
+    </div>
+
+    <div>
+      Undistributed Balance:
+      <strong id="contribution-balance">£0.00</strong>
+    </div>
+
+  </div>
+
+  <div id="contribution-warning"
+       style="color:#b45309; font-weight:bold; margin:8px 0;">
+  </div>
+
+</div>
+
   <div id="results-prizes" style="display:none; margin-top:15px;">
 
   <h3>Golf Day Prizes</h3>
@@ -3192,6 +3236,100 @@ function updatePrizeWinnerOptions() {
     }
   }
 }
+
+  function updateContributionTotal() {
+
+  const input =
+    document.getElementById("contribution-per-player");
+
+  const warning =
+    document.getElementById("contribution-warning");
+
+  // Count players with a valid Stableford score.
+  const playerCount = Array.from(
+    document.querySelectorAll(
+      '#score-entry-table input[id^="score-"]'
+    )
+  ).filter(score =>
+    score.value.trim() !== "" &&
+    score.validity.valid &&
+    Number.isInteger(Number(score.value)) &&
+    Number(score.value) >= 0
+  ).length;
+
+  document.getElementById("contribution-player-count")
+    .textContent = playerCount;
+
+  // Handle missing or invalid contributions.
+  if (
+    input.value.trim() === "" ||
+    !input.validity.valid
+  ) {
+
+    document.getElementById("contribution-total")
+      .textContent = "—";
+
+    document.getElementById("contribution-balance")
+      .textContent = "—";
+
+    warning.textContent =
+      "Contribution per player not recorded or invalid.";
+
+    return;
+  }
+
+  const contributionPence =
+    Math.round(Number(input.value) * 100);
+
+  const totalContributions =
+    contributionPence * playerCount;
+
+  // Calculate the total prize money.
+  let totalPrizes = 0;
+
+  for (let i = 0; i < 8; i++) {
+
+    const winner =
+      document.getElementById(`prize-winner-${i}`);
+
+    const amount =
+      document.getElementById(`prize-amount-${i}`);
+
+    if (
+      winner?.value &&
+      amount?.value &&
+      amount.validity.valid
+    ) {
+      totalPrizes +=
+        Math.round(Number(amount.value) * 100);
+    }
+
+  }
+
+  const balance = totalContributions - totalPrizes;
+
+  document.getElementById("contribution-total")
+    .textContent =
+      "£" + (totalContributions / 100).toFixed(2);
+
+  const balanceDisplay =
+    document.getElementById("contribution-balance");
+
+  balanceDisplay.textContent =
+    (balance < 0 ? "-£" : "£") +
+    (Math.abs(balance) / 100).toFixed(2);
+
+  balanceDisplay.style.color =
+    balance === 0 ? "#15803d" : "#b91c1c";
+
+  warning.textContent =
+    balance === 0
+      ? ""
+      : balance > 0
+        ? "Warning: Not all contributions have been distributed."
+        : "Warning: Prize money exceeds contributions.";
+
+}
   
 function updatePrizeTotal() {
 
@@ -3223,9 +3361,11 @@ function updatePrizeTotal() {
 
   }
 
-  document.getElementById("results-prize-total")
+   document.getElementById("results-prize-total")
     .textContent = "£" + (totalPence / 100).toFixed(2);
 
+   updateContributionTotal();
+  
 }
   
 function renderGolfDayPrizes(players, prizes = []) {
@@ -3453,7 +3593,7 @@ async function loadScorePlayers() {
               min="0"
               value="${player.stableford_score ?? ""}"
               id="score-${player.id}"
-oninput="updatePrizeWinnerOptions()"
+oninput="updatePrizeWinnerOptions(); updateContributionTotal();"
               style="width: 70px;"
             >
           </td>
@@ -3469,8 +3609,27 @@ oninput="updatePrizeWinnerOptions()"
 
         container.innerHTML = html;
 
-    renderGolfDayPrizes(data.players, data.prizes || []);
-        updatePrizeWinnerOptions();
+// Initialise the contribution per player.
+const contributionInput =
+  document.getElementById("contribution-per-player");
+
+if (data.contribution_pence != null) {
+
+  contributionInput.value =
+    (Number(data.contribution_pence) / 100).toFixed(2);
+
+} else {
+
+  contributionInput.value = isSubmitted ? "" : "5.00";
+
+}
+
+document.getElementById("results-contributions")
+  .style.display = "block";
+
+renderGolfDayPrizes(data.players, data.prizes || []);
+updatePrizeWinnerOptions();
+updateContributionTotal();
 
   } catch (error) {
 
@@ -3662,6 +3821,38 @@ async function saveAmendments() {
       );
     }
 
+    const contributionInput =
+  document.getElementById("contribution-per-player");
+
+const contributionText = contributionInput.value.trim();
+
+const contributionPence =
+  contributionText === ""
+    ? null
+    : Math.round(Number(contributionText) * 100);
+
+if (
+  !contributionInput.validity.valid ||
+  (
+    contributionPence !== null &&
+    (
+      !Number.isSafeInteger(contributionPence) ||
+      contributionPence < 0
+    )
+  )
+) {
+  alert("Please enter a valid contribution per player.");
+  return;
+}
+
+const previousContribution =
+  data.contribution_pence == null
+    ? null
+    : Number(data.contribution_pence);
+
+const contributionChanged =
+  contributionPence !== previousContribution;
+
         const prizes = collectGolfDayPrizes(participants);
 
     const existingPrizes = data.prizes || [];
@@ -3679,7 +3870,11 @@ async function saveAmendments() {
       JSON.stringify(normalisePrizes(prizes)) !==
       JSON.stringify(normalisePrizes(existingPrizes));
 
-    if (amendments.length === 0 && !prizesChanged) {
+    if (
+  amendments.length === 0 &&
+  !prizesChanged &&
+  !contributionChanged
+) {
       alert("No amendments have been made.");
       return;
     }
@@ -3713,6 +3908,56 @@ async function saveAmendments() {
         ` → £${(newTotal / 100).toFixed(2)}`;
 
     }
+
+    if (contributionChanged) {
+
+  const formatContribution = value =>
+    value === null
+      ? "Not recorded"
+      : "£" + (value / 100).toFixed(2);
+
+  message +=
+    "\n\nContribution per player: " +
+    formatContribution(previousContribution) +
+    " → " +
+    formatContribution(contributionPence);
+
+}
+
+if (contributionPence !== null) {
+
+  const totalContributions =
+    contributionPence * participants.length;
+
+  const totalPrizeMoney = prizes.reduce(
+    (total, prize) => total + prize.amount_pence,
+    0
+  );
+
+  const balance = totalContributions - totalPrizeMoney;
+
+  message +=
+    `\n\nParticipating players: ${participants.length}` +
+    `\nTotal contributions: £${(totalContributions / 100).toFixed(2)}` +
+    `\nTotal prize money: £${(totalPrizeMoney / 100).toFixed(2)}` +
+    `\nUndistributed balance: £${(balance / 100).toFixed(2)}`;
+
+  if (balance > 0) {
+    message +=
+      "\n\nWARNING: Not all contributions have been distributed.";
+  }
+
+  if (balance < 0) {
+    message +=
+      "\n\nWARNING: Prize money exceeds contributions.";
+  }
+
+} else {
+
+  message +=
+    "\n\nWARNING: Contribution per player is not recorded.";
+
+}
     
     if (!confirm(message)) {
       return;
@@ -3724,10 +3969,13 @@ async function saveAmendments() {
         "Content-Type": "application/json"
       },
             body: JSON.stringify({
-        golf_day_id: golfDayId,
-        amendments: amendments,
-        prizes: prizes
-      })
+  golf_day_id: golfDayId,
+  amendments: amendments,
+  prizes: prizes,
+  contribution_pence: contributionChanged
+    ? contributionPence
+    : undefined
+})
     });
 
     const saveData = await saveResponse.json();
@@ -3906,6 +4154,26 @@ async function saveResults() {
       return;
     }
 
+    const contributionInput =
+  document.getElementById("contribution-per-player");
+
+const contributionText = contributionInput.value.trim();
+
+const contributionPence =
+  Math.round(Number(contributionText) * 100);
+
+if (
+  contributionText === "" ||
+  !contributionInput.validity.valid ||
+  !Number.isSafeInteger(contributionPence) ||
+  contributionPence < 0
+) {
+  alert("Please enter a valid contribution per player.");
+  return;
+}
+
+const totalContributions =
+  contributionPence * results.length;
         const prizes = collectGolfDayPrizes(results);
 
     const totalPrizeMoney = prizes.reduce(
@@ -3913,14 +4181,26 @@ async function saveResults() {
       0
     );
 
-    if (!confirm(
-      `Submit ${results.length} Stableford results and update ${handicaps.length} handicaps?\n\n` +
-      `Prizes awarded: ${prizes.length}\n` +
-      `Total prize money: £${(totalPrizeMoney / 100).toFixed(2)}\n\n` +
-      "This Golf Day will be locked after submission."
-    )) {
-      return;
-    }
+    const balance = totalContributions - totalPrizeMoney;
+
+const balanceWarning = balance === 0
+  ? ""
+  : balance > 0
+    ? "\nWARNING: Not all contributions have been distributed.\n"
+    : "\nWARNING: Prize money exceeds contributions.\n";
+
+if (!confirm(
+  `Submit ${results.length} Stableford results and update ${handicaps.length} handicaps?\n\n` +
+  `Contribution per player: £${(contributionPence / 100).toFixed(2)}\n` +
+  `Total contributions: £${(totalContributions / 100).toFixed(2)}\n` +
+  `Prizes awarded: ${prizes.length}\n` +
+  `Total prize money: £${(totalPrizeMoney / 100).toFixed(2)}\n` +
+  `Undistributed balance: £${(balance / 100).toFixed(2)}\n` +
+  balanceWarning +
+  "\nThis Golf Day will be locked after submission."
+)) {
+  return;
+}
 
     const saveResponse = await fetch("/api/admin/save-results", {
       method: "POST",
@@ -3928,11 +4208,12 @@ async function saveResults() {
         "Content-Type": "application/json"
       },
             body: JSON.stringify({
-        golf_day_id: Number(golfDayId),
-        results: results,
-        handicaps: handicaps,
-        prizes: prizes
-      })
+  golf_day_id: Number(golfDayId),
+  results: results,
+  handicaps: handicaps,
+  prizes: prizes,
+  contribution_pence: contributionPence
+})
     });
 
     const saveData = await saveResponse.json();
@@ -3946,6 +4227,12 @@ async function saveResults() {
 
     document.getElementById("results-golf-day").value = "";
     document.getElementById("results-players").innerHTML = "";
+
+    document.getElementById("results-contributions")
+  .style.display = "none";
+
+document.getElementById("contribution-per-player")
+  .value = "";
 
         document.getElementById("results-prizes")
       .style.display = "none";
@@ -4584,11 +4871,58 @@ function renderHMRCReport(data) {
       ? "£" + (Number(pence) / 100).toFixed(2)
       : "—";
 
-  players.sort((a, b) =>
-    Number(b.total_winnings) - Number(a.total_winnings) ||
-    a.last_name.localeCompare(b.last_name) ||
-    a.first_name.localeCompare(b.first_name)
+  const formatMoney = pence =>
+    "£" + (Number(pence || 0) / 100).toFixed(2);
+
+  const profitMoney = pence => {
+
+    if (pence == null) return "—";
+
+    const value = Number(pence);
+
+    return (
+      value > 0 ? "+£" :
+      value < 0 ? "−£" : "£"
+    ) + (Math.abs(value) / 100).toFixed(2);
+
+  };
+
+  const profitColour = pence =>
+    pence == null ? "#888" :
+    pence > 0 ? "#15803d" :
+    pence < 0 ? "#b91c1c" : "#555";
+
+  const incompleteRecords = players.some(
+    player => Number(player.missing_contributions) > 0
   );
+
+  const totalPaidIn = players.reduce(
+    (sum, p) => sum + Number(p.total_paid_in || 0),
+    0
+  );
+
+  const totalWinnings = players.reduce(
+    (sum, p) => sum + Number(p.total_winnings || 0),
+    0
+  );
+
+  const totalProfit = incompleteRecords
+    ? null
+    : totalWinnings - totalPaidIn;
+
+  players.sort((a, b) => {
+
+    if (a.net_profit == null && b.net_profit != null) return 1;
+    if (a.net_profit != null && b.net_profit == null) return -1;
+
+    return (
+      Number(b.net_profit ?? 0) -
+      Number(a.net_profit ?? 0) ||
+      a.last_name.localeCompare(b.last_name) ||
+      a.first_name.localeCompare(b.first_name)
+    );
+
+  });
 
   let html = `
     <div class="table-container">
@@ -4609,7 +4943,9 @@ function renderHMRCReport(data) {
             `).join("")}
 
             <th class="number">Prizes Won</th>
+            <th class="number">Paid In</th>
             <th class="number">Total Winnings</th>
+            <th class="number">Profit/Loss</th>
           </tr>
         </thead>
         <tbody>
@@ -4621,17 +4957,20 @@ function renderHMRCReport(data) {
 
     if (
       index === 0 ||
-      Number(player.total_winnings) !==
-      Number(players[index - 1].total_winnings)
+      player.net_profit !== players[index - 1].net_profit
     ) {
       position = index + 1;
     }
 
+    const missing =
+      Number(player.missing_contributions || 0);
+
     html += `
       <tr>
+
         <td class="number">
-  ${Number(player.total_winnings) > 0 ? position : "—"}
-</td>
+          ${player.net_profit != null ? position : "—"}
+        </td>
 
         <td style="white-space:nowrap;">
           <a href="#"
@@ -4652,12 +4991,31 @@ function renderHMRCReport(data) {
           ${player.prize_count || 0}
         </td>
 
+        <td class="number" style="white-space:nowrap;">
+          ${formatMoney(player.total_paid_in)}
+          ${missing > 0 ? `
+            <span style="color:#b45309;"
+                  title="${missing} Golf Days without recorded contributions">
+              *
+            </span>
+          ` : ""}
+        </td>
+
         <td class="number" style="
           font-weight:bold;
           white-space:nowrap;
         ">
-          ${money(player.total_winnings)}
+          ${formatMoney(player.total_winnings)}
         </td>
+
+        <td class="number" style="
+          font-weight:bold;
+          white-space:nowrap;
+          color:${profitColour(player.net_profit)};
+        ">
+          ${profitMoney(player.net_profit)}
+        </td>
+
       </tr>
     `;
   });
@@ -4668,6 +5026,7 @@ function renderHMRCReport(data) {
       font-weight:bold;
       border-top:2px solid #999;
     ">
+
       <td colspan="3">Season Totals</td>
 
       ${prizeTypes.map(([type]) => `
@@ -4687,17 +5046,44 @@ function renderHMRCReport(data) {
       </td>
 
       <td class="number" style="white-space:nowrap;">
-        £${(players.reduce(
-          (sum, p) => sum + Number(p.total_winnings || 0),
-          0
-        ) / 100).toFixed(2)}
+        ${formatMoney(totalPaidIn)}
+        ${incompleteRecords ? "*" : ""}
       </td>
+
+      <td class="number" style="white-space:nowrap;">
+        ${formatMoney(totalWinnings)}
+      </td>
+
+      <td class="number" style="
+        white-space:nowrap;
+        color:${profitColour(totalProfit)};
+      ">
+        ${profitMoney(totalProfit)}
+      </td>
+
     </tr>
 
     </tbody>
     </table>
     </div>
   `;
+
+  if (incompleteRecords) {
+
+    html += `
+      <div style="
+        margin-top:10px;
+        font-size:13px;
+        color:#b45309;
+      ">
+        * Contributions have not been recorded for all Golf Days.
+        Paid In totals are incomplete.
+        Profit/Loss and rankings will appear when the relevant
+        contribution records are complete.
+      </div>
+    `;
+
+  }
 
   container.innerHTML = html;
 }
