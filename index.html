@@ -1524,11 +1524,8 @@ header {
     <p id="season-title">League Table</p>
 
    <select id="season-selector" onchange="loadLiveLeague()">
-    <option value="">2026 Season</option>
-    <option value="2">2025 Season</option>
-    <option value="3">2024 Season</option>
-    <option value="4">2023 Season</option>
-  </select>
+  <option value="">Loading seasons...</option>
+</select>
 
 </div>
 
@@ -6851,6 +6848,59 @@ async function copyWhatsAppImage() {
     alert("Unable to copy results image: " + error.message);
   }
 }
+
+  async function loadSeasons() {
+
+  const selector =
+    document.getElementById("season-selector");
+
+  const previousSelection = selector.value;
+
+  try {
+
+    const response = await fetch("/api/seasons", {
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error("Unable to load seasons.");
+    }
+
+    const data = await response.json();
+
+    selector.innerHTML = "";
+
+    data.seasons.forEach(season => {
+
+      const option = document.createElement("option");
+
+      option.value =
+        season.status === "current"
+          ? ""
+          : String(season.id);
+
+      option.textContent = season.name;
+
+      selector.appendChild(option);
+
+    });
+
+    selector.value = previousSelection;
+
+    if (selector.selectedIndex === -1) {
+      selector.selectedIndex = 0;
+    }
+
+  } catch (error) {
+
+    console.error("Unable to load seasons:", error);
+
+    selector.innerHTML =
+      '<option value="">Current Season</option>';
+
+  }
+
+}
   
 async function loadLiveLeague() {
 
@@ -8789,9 +8839,9 @@ async function moveAvailabilityWindow() {
 }
   
 checkMembership();
-loadLiveLeague();
+loadSeasons().then(() => loadLiveLeague());
 loadLatestVersion();
-  loadNextGolfDayNotice();
+loadNextGolfDayNotice();
   
 </script>
 
