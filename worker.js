@@ -2076,6 +2076,21 @@ if (
     const golfDayId = Number(body.golf_day_id);
     const amendments = body.amendments;
 const submittedPrizes = body.prizes;
+const contributionPence = body.contribution_pence;
+
+if (
+  contributionPence !== undefined &&
+  contributionPence !== null &&
+  (
+    !Number.isSafeInteger(contributionPence) ||
+    contributionPence < 0
+  )
+) {
+  return Response.json(
+    { error: "Invalid contribution per player." },
+    { status: 400 }
+  );
+}
 
     if (
       !Number.isInteger(golfDayId) ||
