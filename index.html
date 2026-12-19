@@ -1266,6 +1266,14 @@ header {
     Set Planned Golf Day
   </button>
 
+  <button
+  type="button"
+  onclick="removePlannedGolfDay()"
+  style="margin-left: 8px; background-color: #b91c1c;"
+>
+  Remove Planned Golf Day
+</button>
+
 <button
   type="button"
   onclick="confirmBookedGolfDay()"
@@ -8732,6 +8740,64 @@ async function savePlannedGolfDay() {
 
     message.textContent =
       "Unable to save planned golf day.";
+
+  }
+}
+
+  async function removePlannedGolfDay() {
+
+  const playDate =
+    document.getElementById("planning-date").value;
+
+  const message =
+    document.getElementById("planning-message");
+
+  if (!playDate) {
+    message.textContent = "Please select a Friday.";
+    return;
+  }
+
+  const confirmed = confirm(
+    "Remove the planned Golf Day for the selected Friday?\n\n" +
+    "Player availability will not be affected."
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  try {
+
+    const response = await fetch(
+      "/api/admin/remove-planned-golf-day",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          play_date: playDate
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "Unable to remove planned Golf Day."
+      );
+    }
+
+    await loadAdminAvailabilityPlanning();
+
+    message.textContent =
+      "Planned Golf Day removed successfully.";
+
+  } catch (error) {
+
+    message.textContent =
+      error.message || "Unable to remove planned Golf Day.";
 
   }
 }
