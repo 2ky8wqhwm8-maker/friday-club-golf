@@ -4342,6 +4342,10 @@ if (url.pathname === "/api/hmrc-report") {
         p.first_name,
         p.last_name,
         COUNT(DISTINCT r.golf_day_id) AS played,
+COUNT(DISTINCT CASE
+  WHEN gd.contribution_pence IS NOT NULL
+  THEN r.golf_day_id
+END) AS recorded_rounds,
 COALESCE(SUM(gd.contribution_pence), 0) AS total_paid_in,
 SUM(
   CASE
@@ -4370,7 +4374,14 @@ SUM(
         gdp.player_id,
         gdp.prize_type,
         COUNT(*) AS prize_count,
-        SUM(gdp.amount_pence) AS amount_pence
+        SUM(gdp.amount_pence) AS amount_pence,
+SUM(
+  CASE
+    WHEN gd.contribution_pence IS NOT NULL
+    THEN gdp.amount_pence
+    ELSE 0
+  END
+) AS recorded_winnings
       FROM golf_day_prizes gdp
       JOIN golf_days gd
         ON gd.id = gdp.golf_day_id
@@ -4395,7 +4406,8 @@ SUM(
       };
 
       player.prize_count = 0;
-      player.total_winnings = 0;
+player.total_winnings = 0;
+player.recorded_winnings = 0;
 
       playersById.set(Number(player.player_id), player);
 
@@ -4416,6 +4428,7 @@ SUM(
       player.prize_count += Number(prize.prize_count);
 
       player.total_winnings += amount;
+player.recorded_winnings += Number(prize.recorded_winnings || 0);
 
     });
 
@@ -4428,9 +4441,9 @@ players.forEach(player => {
     Number(player.missing_contributions || 0);
 
   player.net_profit =
-    player.missing_contributions === 0
-      ? player.total_winnings - player.total_paid_in
-      : null;
+  Number(player.recorded_rounds) > 0
+    ? player.recorded_winnings - player.total_paid_in
+    : null;
 
 });
 
