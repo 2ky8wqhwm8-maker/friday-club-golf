@@ -6702,7 +6702,10 @@ async function previewWhatsAppResults() {
   );
 
   message.textContent = "Loading weekly results...";
-  preview.innerHTML = "";
+preview.innerHTML = "";
+
+document.getElementById("whatsapp-image-button")
+  .style.display = "none";
 
   try {
 
