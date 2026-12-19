@@ -1907,10 +1907,20 @@ const { results } = await env.DB.prepare(`
       ORDER BY id
     `).bind(golfDayId).all();
 
-    return Response.json({
-      players: results,
-      prizes: prizes
-    });
+    const golfDay = await env.DB.prepare(`
+  SELECT
+    contribution_pence,
+    results_submitted
+  FROM golf_days
+  WHERE id = ?
+`).bind(golfDayId).first();
+
+return Response.json({
+  players: results,
+  prizes: prizes,
+  contribution_pence: golfDay?.contribution_pence ?? null,
+  results_submitted: golfDay?.results_submitted ?? 0
+});
 
   } catch (error) {
     return Response.json(
@@ -1950,7 +1960,8 @@ const submittedPrizes = body.prizes;
       ) ||
       (
         amendments.length === 0 &&
-        submittedPrizes === undefined
+submittedPrizes === undefined &&
+contributionPence === undefined
       )
     ) {
       return Response.json(
@@ -2175,6 +2186,17 @@ const submittedPrizes = body.prizes;
         }
       }
     }
+
+    // Save the amended contribution per player.
+if (contributionPence !== undefined) {
+  statements.push(
+    env.DB.prepare(`
+      UPDATE golf_days
+      SET contribution_pence = ?
+      WHERE id = ?
+    `).bind(contributionPence, golfDayId)
+  );
+}
     
     await env.DB.batch(statements);
 
@@ -2326,6 +2348,23 @@ for (const item of submittedHandicaps) {
     ]);
 
     const submittedPrizes = body.prizes;
+
+    const contributionPence = body.contribution_pence;
+
+if (
+  contributionPence !== undefined &&
+  contributionPence !== null &&
+  (
+    !Number.isSafeInteger(contributionPence) ||
+    contributionPence < 0
+  )
+) {
+  return Response.json(
+    { error: "Invalid contribution per player." },
+    { status: 400 }
+  );
+}
+    
     const validatedPrizes = [];
     const seenPrizeTypes = new Map();
 
@@ -2394,14 +2433,15 @@ statements.push(
   `).bind(golfDayId)
 );
 
-    // Mark the Golf Day as submitted.
+    // Mark the Golf Day as submitted and save the contribution.
 statements.push(
   env.DB.prepare(`
     UPDATE golf_days
-    SET results_submitted = 1
+    SET results_submitted = 1,
+        contribution_pence = ?
     WHERE id = ?
       AND results_submitted = 0
-  `).bind(golfDayId)
+  `).bind(contributionPence, golfDayId)
 );
 
 // Save the final handicaps for this Golf Day.
@@ -2549,6 +2589,22 @@ if (
   );
 }
 
+    // Validate the contribution per player.
+const contributionPence = body.contribution_pence ?? null;
+
+if (
+  contributionPence !== null &&
+  (
+    !Number.isSafeInteger(contributionPence) ||
+    contributionPence < 0
+  )
+) {
+  return Response.json(
+    { error: "Invalid contribution per player." },
+    { status: 400 }
+  );
+}
+    
     const statements = [];
 
     for (const item of handicaps) {
@@ -4092,7 +4148,14 @@ if (url.pathname === "/api/hmrc-report") {
         p.id AS player_id,
         p.first_name,
         p.last_name,
-        COUNT(DISTINCT r.golf_day_id) AS played
+        COUNT(DISTINCT r.golf_day_id) AS played,
+COALESCE(SUM(gd.contribution_pence), 0) AS total_paid_in,
+SUM(
+  CASE
+    WHEN gd.contribution_pence IS NULL THEN 1
+    ELSE 0
+  END
+) AS missing_contributions
       FROM players p
       JOIN results r
         ON r.player_id = p.id
@@ -4163,11 +4226,35 @@ if (url.pathname === "/api/hmrc-report") {
 
     });
 
-    players.sort((a, b) =>
-      b.total_winnings - a.total_winnings ||
-      a.last_name.localeCompare(b.last_name) ||
-      a.first_name.localeCompare(b.first_name)
-    );
+    // Calculate each player's net profit or loss.
+players.forEach(player => {
+
+  player.total_paid_in = Number(player.total_paid_in || 0);
+
+  player.missing_contributions =
+    Number(player.missing_contributions || 0);
+
+  player.net_profit =
+    player.missing_contributions === 0
+      ? player.total_winnings - player.total_paid_in
+      : null;
+
+});
+
+// Rank players by net profit.
+// Players with incomplete records appear at the bottom.
+players.sort((a, b) => {
+
+  if (a.net_profit === null && b.net_profit !== null) return 1;
+  if (a.net_profit !== null && b.net_profit === null) return -1;
+
+  return (
+    (b.net_profit ?? 0) - (a.net_profit ?? 0) ||
+    a.last_name.localeCompare(b.last_name) ||
+    a.first_name.localeCompare(b.first_name)
+  );
+
+});
 
     return Response.json(
       {
