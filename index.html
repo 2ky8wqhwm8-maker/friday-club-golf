@@ -7031,7 +7031,7 @@ async function copyWhatsAppImage() {
     }
 
     const data = await response.json();
-    const golfDays = Array.isArray(data) ? data : data.golfDays;
+    const golfDays = data.golf_days;
 
     const golfDay = golfDays.find(
       day => String(day.id) === String(golfDayId)
