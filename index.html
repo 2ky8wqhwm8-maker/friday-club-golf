@@ -1204,6 +1204,7 @@ header {
 <input
   type="time"
   id="notice-tee-time"
+  oninput="clearWhatsAppNoticePreview()"
 >
 
 <label for="notice-message">Additional Message</label>
@@ -1211,6 +1212,7 @@ header {
   id="notice-message"
   rows="3"
   placeholder="Optional message for members"
+  oninput="clearWhatsAppNoticePreview()"
 ></textarea>
 
 <button
@@ -1235,6 +1237,37 @@ header {
 </button>
   
 <div id="notice-message-result"></div>
+
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:15px 0;">
+
+  <button
+    type="button"
+    onclick="previewWhatsAppNotice()"
+    style="margin:0;"
+  >
+    Preview WhatsApp Notice
+  </button>
+
+  <button
+    type="button"
+    id="whatsapp-notice-image-button"
+    onclick="copyWhatsAppNoticeImage()"
+    style="display:none;margin:0;"
+  >
+    Copy Notice Image
+  </button>
+
+</div>
+
+<div
+  id="whatsapp-notice-message"
+  style="margin-top:10px;"
+></div>
+
+<div
+  id="whatsapp-notice-preview"
+  style="margin-top:15px;"
+></div>
 
 </div>
 
@@ -2932,6 +2965,7 @@ async function loadNoticeGolfDays() {
 }
 
 async function loadExistingGolfDayNotice() {
+    clearWhatsAppNoticePreview();
 
   const golfDayId =
     document.getElementById("notice-golf-day").value;
@@ -6951,6 +6985,164 @@ async function copyWhatsAppImage() {
 
   } catch (error) {
     alert("Unable to copy results image: " + error.message);
+  }
+}
+
+  function clearWhatsAppNoticePreview() {
+  document.getElementById("whatsapp-notice-preview").innerHTML = "";
+  document.getElementById("whatsapp-notice-message").textContent = "";
+  document.getElementById("whatsapp-notice-image-button").style.display = "none";
+}
+
+  async function previewWhatsAppNotice() {
+
+  const preview = document.getElementById("whatsapp-notice-preview");
+  const message = document.getElementById("whatsapp-notice-message");
+  const copyButton = document.getElementById("whatsapp-notice-image-button");
+
+  preview.innerHTML = "";
+  message.textContent = "";
+  copyButton.style.display = "none";
+
+  const golfDayId = document.getElementById("notice-golf-day").value;
+  const teeTime = document.getElementById("notice-tee-time").value;
+  const additionalMessage = document.getElementById("notice-message").value;
+
+  if (!golfDayId) {
+    message.textContent = "Please select a Golf Day.";
+    return;
+  }
+
+  const escapeHTML = value => String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+  try {
+
+    const response = await fetch("/api/admin/golf-days", {
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error("Unable to load Golf Day details.");
+    }
+
+    const data = await response.json();
+    const golfDays = Array.isArray(data) ? data : data.golfDays;
+
+    const golfDay = golfDays.find(
+      day => String(day.id) === String(golfDayId)
+    );
+
+    if (!golfDay) {
+      throw new Error("Golf Day not found.");
+    }
+
+    preview.innerHTML = `
+      <div style="
+        width:470px;
+        box-sizing:border-box;
+        font-family:Arial,sans-serif;
+        background:#ffffff;
+        color:#222222;
+        border:1px solid #174d32;
+      ">
+
+        <div style="
+          background:#174d32;
+          color:white;
+          padding:18px;
+          text-align:center;
+        ">
+          <div style="font-size:23px;font-weight:bold;">
+            Friday Club Golf Society
+          </div>
+
+          <div style="font-size:20px;margin-top:8px;">
+            Next Golf Day
+          </div>
+        </div>
+
+        <div style="padding:18px;text-align:center;">
+
+          <div style="font-size:22px;font-weight:bold;">
+            ${escapeHTML(formatUKDate(golfDay.play_date))}
+          </div>
+
+          <div style="font-size:22px;color:#174d32;font-weight:bold;margin-top:12px;">
+            ${escapeHTML(golfDay.course_name)}
+          </div>
+
+          ${teeTime ? `
+            <div style="font-size:19px;margin-top:12px;">
+              First Tee Time: <strong>${escapeHTML(teeTime)}</strong>
+            </div>
+          ` : ""}
+
+        </div>
+
+        ${golfDay.notes ? `
+          <div style="padding:15px;background:#f0f5f1;">
+            <strong style="color:#174d32;">Golf Day Notes</strong>
+            <div style="margin-top:8px;white-space:pre-wrap;">${escapeHTML(golfDay.notes)}</div>
+          </div>
+        ` : ""}
+
+        ${additionalMessage.trim() ? `
+          <div style="padding:15px;border-top:1px solid #dddddd;">
+            <strong style="color:#174d32;">Administration Message</strong>
+            <div style="margin-top:8px;white-space:pre-wrap;">${escapeHTML(additionalMessage)}</div>
+          </div>
+        ` : ""}
+
+      </div>
+    `;
+
+    copyButton.style.display = "inline-block";
+
+  } catch (error) {
+    message.textContent = error.message;
+  }
+}
+
+  async function copyWhatsAppNoticeImage() {
+  const preview = document.getElementById("whatsapp-notice-preview");
+
+  try {
+    if (!preview || !preview.innerHTML.trim()) {
+      alert("Please preview the Golf Day Notice first.");
+      return;
+    }
+
+    const canvas = await html2canvas(preview, {
+      backgroundColor: "#ffffff",
+      scale: 3,
+      useCORS: true,
+      width: 490,
+      windowWidth: 490
+    });
+
+    const blob = await new Promise(resolve =>
+      canvas.toBlob(resolve, "image/png")
+    );
+
+    if (!blob) {
+      throw new Error("Unable to create image.");
+    }
+
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        "image/png": blob
+      })
+    ]);
+
+    alert("Notice image copied. You can now paste it into WhatsApp.");
+
+  } catch (error) {
+    alert("Unable to copy notice image: " + error.message);
   }
 }
 
